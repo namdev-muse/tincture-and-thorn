@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.4.0 — tail check: deep links, settings
+// Tincture & Thorn v0.5.0 — tail check: deep links, settings
 // persistence across reload, mute, and framing/overflow at
 // 1280x720 / 2560x1080 / 1080x2340 (no clipped HUD or controls,
 // flasks + recipe card inside the viewport, card clear of flasks).

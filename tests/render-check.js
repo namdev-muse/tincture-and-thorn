@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.4.0 — headless render check: showpiece menu
+// Tincture & Thorn v0.5.0 — headless render check: showpiece menu
 // over the live apothecary, order book / how-to / settings screens,
 // a full solver playthrough of order 1 through public inputs at
 // par, named denials with visible toast, keyboard play, canvas
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apothecary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.4.0', inf.version === '0.4.0');
+  check('version is 0.5.0', inf.version === '0.5.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is TINCTURE & THORN', /TINCTURE/.test(menuText) && /THORN/.test(menuText));
   check('primary action is Open the shop',
@@ -284,6 +284,51 @@ try {
   check('M4 section zero console errors', m4.errors.length === 0, m4.errors.join(' | '));
 } finally {
   await m4.close();
+}
+
+// --- M5 PEAK presentation: hover lift, order book fits, menu sign.
+{
+  const m5 = await launchGame({ width: 1280, height: 720 });
+  try {
+    const { page } = m5;
+    await m5.goto('?level=1&unlock=1');
+    const lay = await page.evaluate(() => window.__tincture.layout());
+    const f = lay.flasks[4];
+    await page.mouse.move(f.cx, f.baseY - f.h / 2);
+    await page.waitForTimeout(250);
+    const inf5 = await page.evaluate(() => window.__tincture.info());
+    check('hovering a flask names it (hover index + pointer cursor)',
+      inf5.hover === 4 &&
+      await page.evaluate(() => document.getElementById('game').style.cursor === 'pointer'),
+      JSON.stringify({ hover: inf5.hover }));
+    await page.mouse.move(640, 120);
+    await page.waitForTimeout(200);
+    check('hover clears off the shelf',
+      (await page.evaluate(() => window.__tincture.info())).hover === -1);
+    await m5.goto('?unlock=1');
+    check('menu sign shows v0.5.0',
+      await page.evaluate(() => document.querySelector('.menu-version').textContent.includes('v0.5.0')));
+    await page.click('#btn-orders');
+    await page.waitForTimeout(450);
+    const book = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.order-card')];
+      return {
+        n: cards.length,
+        backVisible: (() => { const r = document.getElementById('btn-orders-back').getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight; })(),
+        allVisible: cards.every((c) => {
+          const r = c.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight;
+        }),
+        acts: [...new Set(cards.map((c) => c.className))].length,
+      };
+    });
+    check('order book shows all 12 orders without scrolling',
+      book.n === 12 && book.allVisible && book.backVisible, JSON.stringify(book));
+    check('M5 section zero console errors', m5.errors.length === 0, m5.errors.join(' | '));
+  } finally {
+    await m5.close();
+  }
 }
 
 summary();
