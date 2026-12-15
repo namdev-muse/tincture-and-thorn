@@ -1,5 +1,32 @@
 # Devlog — Tincture & Thorn
 
+## v0.5.0 — The shop dressed for the evening (M5 PEAK pass, 2026-12-15)
+
+Graphics + menu max-out, no rules changed. World: thorn vine with
+rose hips creeping in top-right, plum curtains/valance + chimney
+smoke at the dusk window, candlelight pools and plaster patches/
+cracks, counter drawers with label cards and brass pulls replacing
+the empty panelling, back-shelf brackets/shadows, leaning recipe
+books and a brass mortar between jars, jar glass highlights, herb
+bundles threaded with berries, a stub candle and light pooled on
+the counter, the cat on a plum cushion with a candle rim-light (and
+on top of the recipe card, no longer over its title). Heroes: etched
+capacity ticks, neck rings, dark mouth, glass punt, cork grain,
+per-ingredient liquid textures (ember sparks, frost crystals, plum
+sheen, honey drips, jam seeds), meniscus light, glyph drop shadows;
+the twine tripod labels became counter plaques in walnut stands with
+brass number rivets; group captions sit on brass-riveted walnut
+plaques; hover lifts a flask with a brass ring and pointer cursor;
+a lifted flask wears a chip naming the top measure that pours next.
+Recipe card: parchment fibres/stains, thorn corner doodle, mini
+corks, and the ✓ stamp no longer overlaps the ingredient line.
+Volatility pips count DOWN (filled = moves left) with a named count.
+Menu: narrower sign so the live shop shows, title rule, parchment
+fibre texture and corner ornaments on every panel, button shine
+sweeps and focus rings, an authored SVG bell, order book four-across
+with act bands so all 12 orders fit, bigger HUD moves candle, wood
+grain on both walnut strips, rank lands as an ink stamp.
+
 ## v0.4.0 — The sealed pages open (M4 depth systems, 2026-12-15)
 
 The three seeded systems now bind, one at a time in teaching order,
