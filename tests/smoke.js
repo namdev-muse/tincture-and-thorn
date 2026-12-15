@@ -1,7 +1,7 @@
-// Tincture & Thorn v0.3.0 — smoke tests for the pure sim:
+// Tincture & Thorn v0.4.0 — smoke tests for the pure sim:
 // pour rules, named denials, the bell, budgets, scoring, solver-
-// certified pars, and the three seeded depth systems (reactions,
-// patience & tips, volatility) that M4 will bind.
+// certified pars, and the three bound depth systems (reactions
+// orders 5+, patience & tips 7+, volatility 9+).
 // Run: node tests/smoke.js
 import {
   VERSION, LEVELS, INGREDIENTS, createState, applyAction, legalPours,
@@ -17,17 +17,27 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.3.0', VERSION === '0.3.0');
+check('version is 0.4.0', VERSION === '0.4.0');
 check('twelve orders on the shelf', LEVELS.length === 12);
 check('three acts of four orders',
   ['Act I · First Lamplight', 'Act II · The Deep Shelves', 'Act III · The Thorn Cabinet']
     .every((act) => LEVELS.filter((l) => l.act === act).length === 4));
 check('sawtooth pars with rest beats before spikes',
   LEVELS[3].par < LEVELS[2].par && LEVELS[6].par < LEVELS[5].par &&
-  LEVELS[9].par < LEVELS[8].par && LEVELS[11].par === Math.max(...LEVELS.map((l) => l.par)),
+  LEVELS[8].par < LEVELS[7].par && LEVELS[11].par === Math.max(...LEVELS.map((l) => l.par)),
   LEVELS.map((l) => l.par).join(','));
 check('every order plants a named depth-system seed',
   LEVELS.every((l) => typeof l.seed === 'string' && l.seed.length > 10));
+check('systems bind one at a time: reactions 5+, patience 7+, volatility 9+',
+  LEVELS.every((l) => !!l.reactions === (l.id >= 5) &&
+    (l.patience != null) === (l.id >= 7) && !!l.volatility === (l.id >= 9)));
+check('every reactions order asks for jam by name',
+  LEVELS.slice(4).every((l) => l.flasks.some((f) => f.target && f.target.includes('jam'))));
+check('no shelf starts with a reacting pair once reactions bind',
+  LEVELS.slice(4).every((l) => l.flasks.every((f) =>
+    [f.start, f.target || []].every((a) =>
+      !a.some((k, i) => (k === 'frost' && a[i + 1] === 'ember') ||
+        (k === 'honey' && a[i + 1] === 'plum'))))));
 check('every ingredient has name, glyph and colours',
   Object.values(INGREDIENTS).every((i) => i.name && i.glyph && i.colour && i.deep && i.pale));
 
@@ -41,7 +51,9 @@ for (const level of LEVELS) {
     `par ${level.par} budget ${level.budget}`);
   check(`order ${level.id}: order flasks start empty, capacity = recipe length`,
     orders.every((f) => f.start.length === 0 && f.capacity === f.target.length));
-  const targetMeasures = orders.flatMap((f) => f.target).sort().join(',');
+  // A jam layer consumes honey + plum; expand it before comparing.
+  const targetMeasures = orders.flatMap((f) => f.target)
+    .flatMap((k) => (k === 'jam' ? ['honey', 'plum'] : [k])).sort().join(',');
   const stockMeasures = stocks.flatMap((f) => f.start).sort().join(',');
   check(`order ${level.id}: stock holds exactly the measures the recipes need`,
     targetMeasures === stockMeasures, `${stockMeasures} vs ${targetMeasures}`);
@@ -206,48 +218,131 @@ for (const level of LEVELS) {
   plain.flasks[6] = ['frost'];
   plain.flasks[4] = ['ember'];
   const r3 = applyAction(plain, { type: 'pour', from: 4, to: 6 });
-  check('reactions do not bind in M1 orders', r3.ok && r3.state.flasks[6].join() === 'frost,ember');
+  check('reactions do not bind in Act I orders', r3.ok && r3.state.flasks[6].join() === 'frost,ember');
+  // The solver route itself must make jam on every reactions order.
+  for (const level of LEVELS.slice(4)) {
+    let s3 = createState(level); let jams = 0;
+    for (const action of solveLevel(level).route) {
+      const rr = applyAction(s3, action); s3 = rr.state;
+      jams += rr.events.filter((e) => e.type === 'reaction' && e.result === 'jam').length;
+    }
+    check(`order ${level.id}: par route makes jam (reaction required)`, jams >= 1 && s3.status === 'won');
+  }
 }
 
-// --- Depth system (b): patience & tips (seeded) ---
+// --- Depth system (b): patience & tips (orders 7+) ---
 {
-  const level = LEVELS[1];
-  check('patience seeded at par + 2', patienceFor(level) === level.par + 2);
-  check('patience drains per move', patienceLeft(level, 3) === level.par - 1);
+  check('no patience before the page opens', patienceFor(LEVELS[5]) === null &&
+    tipFor(LEVELS[5], 0) === 0);
+  const level = LEVELS[6]; // Old Tam, patient: par 11, patience 16
+  check('patience named per customer', patienceFor(level) === 16);
+  check('patience drains per move', patienceLeft(level, 3) === 13);
   check('patience never goes negative', patienceLeft(level, 999) === 0);
   check('tip pays 10 coins per move of patience spare',
-    tipFor(level, level.par) === 20 && tipFor(level, 999) === 0);
-  check('extra measure has a named price', EXTRA_MEASURE_COST > 0);
-  check('takings gate the extra measure',
+    tipFor(level, level.par) === 50 && tipFor(level, 999) === 0);
+  check('the midwife does not wait (patience par + 1)',
+    patienceFor(LEVELS[10]) === LEVELS[10].par + 1);
+  check('extra measure has a named price', EXTRA_MEASURE_COST === 30);
+  check('tip coins gate the extra measure',
     canBuyExtraMeasure(EXTRA_MEASURE_COST) && !canBuyExtraMeasure(EXTRA_MEASURE_COST - 1));
-  check('named patience on a level wins over the seed',
-    patienceFor({ ...level, patience: 5 }) === 5);
+  // Win score carries the tip.
+  let st = createState(level);
+  for (const action of solveLevel(level).route) st = applyAction(st, action).state;
+  check('win score includes the tip at 5 points per coin',
+    st.status === 'won' && scoreFor(st) ===
+      3 * 250 + 1000 + (level.budget - level.par) * 100 + 50 * 5, String(scoreFor(st)));
+  // Buying: once per order, into the spare, no move spent.
+  st = createState(LEVELS[7]);
+  let r = applyAction(st, { type: 'buy', measure: 'plum', coins: 50 });
+  check('buy lands a measure in the spare, spends no move',
+    r.ok && r.state.flasks[6].join() === 'plum' && r.state.moves === 0 &&
+    r.events[0].type === 'bought' && r.events[0].cost === 30);
+  r = applyAction(r.state, { type: 'buy', measure: 'plum', coins: 50 });
+  check('second buy in one order denied by name',
+    !r.ok && /One extra measure per order/.test(r.denial));
+  r = applyAction(createState(LEVELS[7]), { type: 'buy', measure: 'plum', coins: 12 });
+  check('buy without the coins denied by name, price named',
+    !r.ok && /costs 30 coins/.test(r.denial) && /hold 12/.test(r.denial), r.denial);
+  r = applyAction(createState(LEVELS[0]), { type: 'buy', measure: 'plum', coins: 99 });
+  check('buy before tips exist denied by name', !r.ok && /No tips/.test(r.denial));
+  r = applyAction(createState(LEVELS[7]), { type: 'buy', measure: 'jam', coins: 99 });
+  check('jam is made, never sold', !r.ok && /not that/.test(r.denial));
+  const full = createState(LEVELS[10]); // spare holds one
+  full.flasks[6] = ['frost'];
+  r = applyAction(full, { type: 'buy', measure: 'ember', coins: 99 });
+  check('buy into a full spare denied by name', !r.ok && /spare flask is full/.test(r.denial));
+  // A bought emberroot over frostmint fizzes like any pour.
+  const fizzy = createState(LEVELS[7]);
+  fizzy.flasks[6] = ['frost'];
+  r = applyAction(fizzy, { type: 'buy', measure: 'ember', coins: 99 });
+  check('bought measure reacts in the spare',
+    r.ok && r.state.flasks[6].length === 0 &&
+    r.events.some((e) => e.type === 'reaction' && e.result === 'fizz'));
 }
 
-// --- Depth system (c): volatility (seeded) ---
+// --- Depth system (c): volatility (orders 9+) ---
 {
   check('emberroot is volatile, frostmint is not',
     isVolatile('ember') && !isVolatile('frost'));
   check('spoil clock reads the most volatile measure',
     spoilAfter(['plum', 'ember']) === 4 && spoilAfter(['plum', 'honey']) === Infinity);
-  check('uncapped volatile stack spoils after its named moves',
-    spoiled(['ember'], 5, false) && !spoiled(['ember'], 4, false));
   check('sealing stops the spoil clock', !spoiled(['ember'], 99, true));
   check('calm stack never spoils', !spoiled(['plum', 'honey'], 999, false));
-  // The cap verb is defined in the sim for M4.
-  let st = createState(LEVELS[0]);
-  let r = applyAction(st, { type: 'cap', flask: 4 });
+  const level = LEVELS[8]; // order 9, volatility teach
+  // Cap verb: one move, seals, named denials, uncap.
+  let st = createState(level);
+  let r = applyAction(st, { type: 'cap', flask: 3 });
   check('cap seals a flask for one move',
-    r.ok && r.state.sealed[4] === true && r.state.moves === 1);
+    r.ok && r.state.sealed[3] === true && r.state.moves === 1);
   st = r.state;
-  r = applyAction(st, { type: 'pour', from: 4, to: 6 });
+  r = applyAction(st, { type: 'pour', from: 3, to: 6 });
   check('sealed flask cannot pour, denied by name',
     !r.ok && /sealed with wax/.test(r.denial) && r.state.moves === 1);
-  r = applyAction(st, { type: 'pour', from: 3, to: 4 });
+  r = applyAction(st, { type: 'pour', from: 4, to: 3 });
   check('sealed flask cannot receive, denied by name',
     !r.ok && /sealed with wax/.test(r.denial));
-  r = applyAction(st, { type: 'cap', flask: 4 });
+  r = applyAction(st, { type: 'cap', flask: 3 });
   check('double-sealing denied by name', !r.ok && /already sealed/.test(r.denial));
+  r = applyAction(st, { type: 'uncap', flask: 3 });
+  check('uncap breaks the seal for one move',
+    r.ok && r.state.sealed[3] === false && r.state.moves === 2);
+  r = applyAction(createState(LEVELS[0]), { type: 'cap', flask: 3 });
+  check('cap before the page opens denied by name', !r.ok && /No wax/.test(r.denial));
+  // Exposure: emberroot on top ticks each move, spoils at 4.
+  st = createState(level);
+  st.flasks[6] = ['ember'];
+  for (let i = 0; i < 3; i++) st = applyAction(st, { type: 'bell' }).state;
+  check('exposed emberroot counts down (3 of 4)',
+    st.exposure[6] === 3 && st.flasks[6].join() === 'ember');
+  r = applyAction(st, { type: 'bell' });
+  check('fourth exposed move spoils the emberroot, named',
+    r.state.flasks[6].length === 0 &&
+    r.events.some((e) => e.type === 'spoiled' && e.flask === 6));
+  // Covering resets the clock.
+  st = createState(level);
+  st.flasks[6] = ['ember']; st.exposure[6] = 3;
+  st.flasks[5] = ['plum'];
+  r = applyAction(st, { type: 'pour', from: 5, to: 6 });
+  check('covering emberroot resets its clock',
+    r.ok && r.state.exposure[6] === 0 && r.state.flasks[6].join() === 'ember,plum');
+  // Wax-capping pauses the clock.
+  st = createState(level);
+  st.flasks[6] = ['ember']; st.exposure[6] = 3;
+  st = applyAction(st, { type: 'cap', flask: 6 }).state;
+  st = applyAction(st, { type: 'bell' }).state;
+  check('wax cap pauses the spoil clock',
+    st.flasks[6].join() === 'ember' && st.exposure[6] === 3);
+  // A matched recipe is corked and safe even with emberroot on top.
+  st = createState(level);
+  st.flasks[0] = level.flasks[0].target.slice(); // frost, plum, honey, ember
+  st.exposure[0] = 3;
+  st = applyAction(st, { type: 'bell' }).state;
+  check('matched recipe never spoils', st.flasks[0].length === 4 && st.exposure[0] === 0);
+  // Buried emberroot does not tick.
+  st = createState(level);
+  st.flasks[6] = ['ember', 'plum'];
+  st = applyAction(st, { type: 'bell' }).state;
+  check('buried emberroot does not tick', st.exposure[6] === 0);
 }
 
 console.log(`\nsmoke: ${passed}/${passed + failed} passed`);

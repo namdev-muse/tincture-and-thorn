@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.3.0 — headless render check: showpiece menu
+// Tincture & Thorn v0.4.0 — headless render check: showpiece menu
 // over the live apothecary, order book / how-to / settings screens,
 // a full solver playthrough of order 1 through public inputs at
 // par, named denials with visible toast, keyboard play, canvas
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apothecary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.3.0', inf.version === '0.3.0');
+  check('version is 0.4.0', inf.version === '0.4.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is TINCTURE & THORN', /TINCTURE/.test(menuText) && /THORN/.test(menuText));
   check('primary action is Open the shop',
@@ -48,8 +48,9 @@ try {
   check('how-to teaches lift/pour/bell + recipe card',
     /top measure/i.test(howText) && /recipe card/i.test(howText) &&
     /ring the shop bell/i.test(howText) && /spare flask/i.test(howText));
-  check('how-to names the sealed depth systems',
-    /reactions/i.test(howText) && /patience/i.test(howText) && /volatility/i.test(howText));
+  check('how-to teaches the three open pages',
+    /plum jam/i.test(howText) && /fizzes/i.test(howText) &&
+    /patience/i.test(howText) && /wax-cap/i.test(howText) && /spoils after 4/i.test(howText));
   await page.click('#btn-howto-back');
   await page.waitForTimeout(300);
   await page.click('#btn-settings');
@@ -195,6 +196,94 @@ try {
   check('deep link zero console errors', deep.errors.length === 0, deep.errors.join(' | '));
 } finally {
   await deep.close();
+}
+
+
+// M4 depth systems through the public UI, fresh context.
+const m4 = await launchGame({ width: 1280, height: 720 });
+try {
+  const page = m4.page;
+  const info4 = () => page.evaluate(() => window.__tincture.info());
+  // Order 5: reactions open, jam made on the solver route.
+  await m4.goto('?level=5&unlock=1');
+  let inf = await info4();
+  check('order 5: reactions open, patience/volatility sealed',
+    inf.systems.reactions && !inf.systems.patience && !inf.systems.volatility);
+  check('order 5: cap/buy buttons hidden until their pages open',
+    await page.evaluate(() =>
+      document.querySelector('#btn-cap').classList.contains('hidden') &&
+      document.querySelector('#btn-buy').classList.contains('hidden')));
+  for (const action of solveLevel(LEVELS[4]).route.slice(0, 3)) {
+    await page.evaluate((a) => window.__tincture.act(a), action);
+    await page.waitForTimeout(150);
+  }
+  inf = await info4();
+  check('order 5: plum over honey set to jam in the Jam Jar',
+    inf.flasks[2].join() === 'jam' && /plum jam/.test(inf.feedback.text),
+    JSON.stringify(inf.flasks) + ' ' + inf.feedback.text);
+  // Order 7: patience HUD, win at par banks the 50c tip.
+  await m4.goto('?level=7&unlock=1');
+  inf = await info4();
+  check('order 7: patience 16 named in HUD with tip and till',
+    inf.patience === 16 && /Patience 16/.test(await page.locator('#hud-patience').innerText()));
+  for (const action of solveLevel(LEVELS[6]).route) {
+    await page.evaluate((a) => window.__tincture.act(a), action);
+    await page.waitForTimeout(110);
+  }
+  await page.waitForTimeout(400);
+  inf = await info4();
+  check('order 7: served at par, 50c tip in the till',
+    inf.status === 'won' && inf.coins === 50, JSON.stringify({ coins: inf.coins }));
+  // Order 8: buy a measure through the counter buttons.
+  await page.evaluate(() => window.__tincture.startLevel(8));
+  await page.waitForTimeout(350);
+  await page.click('#btn-buy');
+  await page.waitForTimeout(200);
+  check('buy picker opens with four measures',
+    await page.evaluate(() =>
+      !document.querySelector('#buy-picker').classList.contains('hidden')));
+  await page.click('.buy-chip[data-measure="plum"]');
+  await page.waitForTimeout(300);
+  inf = await info4();
+  check('bought plum lands in the spare, 30c spent, no move spent',
+    inf.flasks[6].join() === 'plum' && inf.coins === 20 && inf.moves === 0 && inf.bought,
+    JSON.stringify({ flasks: inf.flasks, coins: inf.coins }));
+  await page.click('#btn-buy');
+  await page.waitForTimeout(150);
+  await page.click('.buy-chip[data-measure="honey"]');
+  await page.waitForTimeout(250);
+  inf = await info4();
+  check('second buy denied by name in the toast',
+    /One extra measure per order/.test(inf.feedback.text), inf.feedback.text);
+  // Order 9: volatility pips count, wax-cap seals, tap denial, uncap.
+  await m4.goto('?level=9&unlock=1');
+  for (const action of solveLevel(LEVELS[8]).route.slice(0, 3)) {
+    await page.evaluate((a) => window.__tincture.act(a), action);
+    await page.waitForTimeout(140);
+  }
+  inf = await info4();
+  check('order 9: emberroot exposed at 3 of 4 on the par route',
+    inf.systems.volatility && inf.exposure[3] === 3, JSON.stringify(inf.exposure));
+  await page.evaluate(() => window.__tincture.tap(3)); // lift Shelf A
+  await page.waitForTimeout(200);
+  await page.keyboard.press('c');
+  await page.waitForTimeout(300);
+  inf = await info4();
+  check('C wax-caps the lifted flask, clock paused',
+    inf.sealed[3] === true && /sealed with wax/.test(inf.feedback.text), inf.feedback.text);
+  await page.evaluate(() => window.__tincture.tap(3));
+  await page.waitForTimeout(250);
+  inf = await info4();
+  check('tapping a sealed flask names the seal and the way out',
+    /sealed with wax/.test(inf.feedback.text) && /press C/.test(inf.feedback.text),
+    inf.feedback.text);
+  await page.keyboard.press('c');
+  await page.waitForTimeout(300);
+  inf = await info4();
+  check('C again breaks the wax seal', inf.sealed[3] === false);
+  check('M4 section zero console errors', m4.errors.length === 0, m4.errors.join(' | '));
+} finally {
+  await m4.close();
 }
 
 summary();

@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.3.0 — screenshot sweep for eye inspection:
+// Tincture & Thorn v0.4.0 — screenshot sweep for eye inspection:
 // menu + active play at 1280x720 / 2560x1080 / 1080x2340, order
 // book, order 2/3 play, a pour motion sequence (anticipation →
 // stream → settled), complete and fail states.
@@ -68,6 +68,21 @@ try {
   await playRoute(page, 2, 7);
   await page.waitForTimeout(500);
   check('order3 mid-play', await game.shot(path.join(OUT, 'order3-thorn-1280x720.png')));
+
+  // M4 pages: jam set (order 5), patience HUD (order 7),
+  // emberroot exposed at 3 of 4 with urgent pips (order 9).
+  await game.goto('?level=5&unlock=1');
+  await playRoute(page, 4, 5);
+  await page.waitForTimeout(500);
+  check('order5 jam mid-play', await game.shot(path.join(OUT, 'order5-jam-1280x720.png')));
+  await game.goto('?level=7&unlock=1');
+  await playRoute(page, 6, 4);
+  await page.waitForTimeout(500);
+  check('order7 patience mid-play', await game.shot(path.join(OUT, 'order7-patience-1280x720.png')));
+  await game.goto('?level=9&unlock=1');
+  await playRoute(page, 8, 3);
+  await page.waitForTimeout(500);
+  check('order9 volatility pips', await game.shot(path.join(OUT, 'order9-volatility-1280x720.png')));
 
   // Late orders mid-play: Act II spike and the climax.
   await game.goto('?level=8&unlock=1');
