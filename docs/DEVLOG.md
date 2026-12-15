@@ -1,5 +1,14 @@
 # Devlog — Tincture & Thorn
 
+## v1.0.0 — The shop opens its doors (M6 release, 2026-12-15)
+
+Release-only bump from the playtested v0.5.0 build: no gameplay,
+feel or UI code changed. Twelve orders, solver-certified pars
+8–16, reactions/patience/volatility binding from orders 5/7/9,
+PEAK scorecard 2.6 average with no category below 2 at M5, final
+live playthrough before the release tag. Screenshots refreshed
+from the release build.
+
 ## v0.5.0 — The shop dressed for the evening (M5 PEAK pass, 2026-12-15)
 
 Graphics + menu max-out, no rules changed. World: thorn vine with
