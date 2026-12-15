@@ -14,7 +14,7 @@
 <div id="hud" class="hidden">
   <div class="hud-left">
     <div id="hud-order">Order 1</div>
-    <div id="hud-match">Recipes matched 0/3</div>
+    <div class="hud-sub"><span id="hud-match">Recipes matched 0/3</span><span id="hud-patience" class="hidden"></span></div>
   </div>
   <div class="hud-center">
     <div id="hud-candle" aria-hidden="true" title="The moves candle — wax left is moves left; the brass tick is par">
@@ -39,6 +39,14 @@
 
 <div id="controls" class="hidden">
   <button id="btn-bell" type="button" aria-label="Ring the shop bell (Space)">🔔 Ring the bell <span class="key">Space</span></button>
+  <button id="btn-cap" type="button" class="hidden" aria-label="Wax-cap the lifted flask (C)">Wax-cap <span class="key">C</span></button>
+  <button id="btn-buy" type="button" class="hidden" aria-label="Buy an extra measure with tip coins (B)">Buy measure 30c <span class="key">B</span></button>
+  <span id="buy-picker" class="hidden" role="group" aria-label="Choose a measure to buy">
+    <button type="button" class="buy-chip" data-measure="ember" title="Emberroot">E</button>
+    <button type="button" class="buy-chip" data-measure="frost" title="Frostmint">F</button>
+    <button type="button" class="buy-chip" data-measure="plum" title="Plum">P</button>
+    <button type="button" class="buy-chip" data-measure="honey" title="Honey">H</button>
+  </span>
   <button id="btn-restart" type="button" aria-label="Restage the shelf (R)">Restage <span class="key">R</span></button>
   <span id="controls-note">Tap a flask to lift it, tap another to pour · keys 1–7 · arrows + Enter</span>
 </div>
@@ -53,8 +61,9 @@
       <span class="measure" style="background:#3f7d74" title="Frostmint">F</span>
       <span class="measure" style="background:#6e3555" title="Plum">P</span>
       <span class="measure" style="background:#c98a2d" title="Honey">H</span>
+      <span class="measure" style="background:#8a3a4a" title="Plum jam">J</span>
     </div>
-    <p class="measure-caption">emberroot · frostmint · plum · honey</p>
+    <p class="measure-caption">emberroot · frostmint · plum · honey · plum jam</p>
     <button id="btn-play" class="primary" type="button">Open the shop</button>
     <div class="menu-row">
       <button id="btn-orders" type="button">Order book</button>
@@ -62,7 +71,7 @@
       <button id="btn-settings" type="button">Settings</button>
     </div>
     <p id="menu-takings" class="note"></p>
-    <p class="note menu-version">v0.3.0 · the shop breathes — tipped flasks, a burning candle</p>
+    <p class="note menu-version">v0.4.0 · the sealed pages open — reactions, patience, volatility</p>
   </div>
 </div>
 
@@ -80,8 +89,9 @@
     <p>Tap a <strong>flask</strong> to lift it (or keys <strong>1–7</strong>, or arrows + <strong>Enter</strong>), then tap another flask to <strong>pour one measure</strong>. Only the <strong>top measure</strong> of a stack ever pours, and it lands on top of the flask you pour into. Tap the lifted flask again to set it down — lifting is free, pouring costs a move.</p>
     <p>Fill every <strong>order flask</strong> (left, on the counter) to match its <strong>recipe card</strong> exactly, layer for layer from the bottom up. The card stamps a flask ✓ when it matches — which pours to make, and in what order, is the apothecary’s craft. The <strong>spare flask</strong> is for parking a measure that stands in your way.</p>
     <p>When every recipe matches, <strong>ring the shop bell</strong> (<strong>Space</strong>) to serve the customer — the bell costs a move too, and ringing it early is spent and told to you plainly. Pouring from an empty flask or into a full one is refused by name and costs nothing. Run out of moves and the customer leaves; <strong>R</strong> restages the shelf instantly.</p>
-    <p>The <strong>moves candle</strong> in the top strip burns down as you pour — the brass tick on its wax is par, and par is named beside the moves left. Score rewards matched recipes, serving, and moves to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish. Three sealed pages wait in the recipe book — <strong>reactions</strong>, <strong>patience &amp; tips</strong>, and <strong>volatility</strong> — their chips are marked “?” until the shop is ready for them.</p>
-    <p>Keyboard: 1–7 lift/pour, arrows + Enter, Space rings the bell, R restages, P pauses, M mutes. Touch: tap flasks and the bell.</p>
+    <p>The <strong>moves candle</strong> in the top strip burns down as you pour — the brass tick on its wax is par, and par is named beside the moves left. Score rewards matched recipes, serving, and moves to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish.</p>
+    <p>The sealed pages open one at a time. <strong>Reactions</strong> (order 5): plum poured over honey sets to <strong>plum jam (J)</strong>, and recipes ask for jam by name; emberroot poured over frostmint <strong>fizzes — both measures are lost</strong>. <strong>Patience &amp; tips</strong> (order 7): serve inside the customer’s patience and earn a tip of 10 coins per move to spare; 30 coins buy <strong>one extra measure</strong> into the spare flask per order (<strong>B</strong>). <strong>Volatility</strong> (order 9): emberroot left <strong>on top</strong> of a flask spoils after 4 moves exposed — the pips above the flask count it down. Cover it, pour it on, or <strong>wax-cap</strong> the flask (<strong>C</strong>, one move; C again breaks the seal). A matched recipe is corked and safe.</p>
+    <p>Keyboard: 1–7 lift/pour, arrows + Enter, Space rings the bell, C wax-caps, B buys a measure, R restages, P pauses, M mutes. Touch: tap flasks, the bell, and the counter buttons.</p>
     <button id="btn-howto-back" type="button">Back</button>
   </div>
 </div>

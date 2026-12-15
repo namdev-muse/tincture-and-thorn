@@ -22,7 +22,8 @@ the shop bell before your moves run out.
   move too, and ringing it early is spent — it tells you how many flasks are
   off. Pouring from an empty flask or into a full one is refused by name
   and costs nothing.
-- **R** restages instantly, **P** pauses, **M** mutes.
+- **C** wax-caps a flask (order 9+), **B** buys a measure (order 7+),
+  **R** restages instantly, **P** pauses, **M** mutes.
 - Score rewards matched recipes, serving, and moves to spare. Best score
   and rank are saved per order: **S** at par, **A** one over, **B** any
   other finish.
@@ -37,18 +38,32 @@ beside the moves left); ringing the bell flares the shop candle and
 startles the cat. As recipes match, a harmony voice wakes in the music;
 undo a match and the chime steps back down, told plainly in the toast.
 
-## The shelf tonight (v0.3.0)
+## The sealed pages open (v0.4.0)
 
-Twelve orders in three acts — *Act I · First Lamplight* (pars 8–14),
-*Act II · The Deep Shelves* (12–15) and *Act III · The Thorn Cabinet*
-(13–16) — paced as a sawtooth: a spike, then a quieter shelf with a
-deeper spare flask to breathe in, then a harder one. The spare shrinks
-to a single measure for the last two orders. Every par is certified by
-an exact solver over pours + bell, and random, greedy, same-pour and
-no-input bots all fail every order. Three sealed pages wait in the
-recipe book — reactions, patience & tips, and volatility — marked "?"
-until the shop is ready; the orders already plant their seeds
-(frostmint under emberroot, plum over honey, emberroot buried deep).
+Twelve orders in three acts, pars 8–16 paced as a sawtooth, and the
+three depth systems bind one at a time, then combined:
+
+- **Reactions** (order 5+): plum poured over honey sets to **plum jam
+  (J)** — recipes ask for jam by name, so you must make it, in the order
+  flask or the spare. Emberroot poured over frostmint **fizzes: both
+  measures are lost**, a hazard and occasionally a shortcut.
+- **Patience & tips** (order 7+): each customer waits a named number of
+  moves happily. Serve inside their patience and earn a tip of 10 coins
+  per move to spare; tips bank in the till and **30 coins buy one extra
+  measure** into the spare flask per order (**B**) — a rescue when a
+  fizz or a spoil takes a measure you needed.
+- **Volatility** (order 9+): emberroot left **on top** of a flask spoils
+  after 4 moves exposed — pips above the flask count it down, urgent at
+  3. Cover it, pour it on, or **wax-cap** the flask (**C**, one move;
+  C again breaks the seal). A matched recipe is corked and safe.
+
+The systems price the same route against each other: a reaction can
+clear a volatile top but spends the moves patience is counting, and a
+wax cap saves the emberroot at the cost of the tip. Every par is
+certified by an exact solver over pours, caps and the bell (its
+heuristic accounts for jam slots and fizz), the par route on every
+order from 5 makes jam, and random, greedy, same-pour, bell-spam and
+no-input bots all fail every order.
 
 ## Built with
 

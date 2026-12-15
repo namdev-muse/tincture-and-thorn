@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.3.0 — candlelit apothecary pouring puzzle.
+// Tincture & Thorn v0.4.0 — candlelit apothecary pouring puzzle.
 // Vanilla Canvas 2D, no build step. The sim lives in physics.js
 // (pure, solver-certified); this file owns the shop: the dusk-lit
 // shelf, authored glass flasks, pour arcs, the brass bell, Web
@@ -9,7 +9,8 @@
 import {
   VERSION, LEVELS, INGREDIENTS, createState, applyAction,
   matchedCount, orderCount, allMatched, flaskMatches, movesLeft,
-  scoreFor, rankFor,
+  scoreFor, rankFor, patienceFor, patienceLeft, tipFor,
+  EXTRA_MEASURE_COST, VOLATILE,
 } from './physics.js';
 
 const canvas = document.getElementById('game');
@@ -22,7 +23,7 @@ const defaultSettings = {
   volume: 80, shake: 100, music: true, sfx: true,
   flash: true, textlarge: false, contrast: false,
 };
-let save = { best: {}, unlocked: 1, settings: { ...defaultSettings }, muted: false };
+let save = { best: {}, unlocked: 1, coins: 0, settings: { ...defaultSettings }, muted: false };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) {
@@ -144,6 +145,9 @@ const sfx = {
       tone(262, 0.4, { gain: 0.15, slideTo: 110 });
       tone(523, 0.24, { gain: 0.04, slideTo: 220, delay: 0.05 });
       noiseBurst(0.3, 0.045, 700);
+    } else if (measure === 'jam') {
+      tone(233, 0.5, { type: 'triangle', gain: 0.15, slideTo: 92 });
+      noiseBurst(0.4, 0.05, 420);
     } else { // honey
       tone(330, 0.55, { gain: 0.13, slideTo: 98 });
       tone(660, 0.4, { gain: 0.035, slideTo: 196, delay: 0.1 });
@@ -156,6 +160,11 @@ const sfx = {
     tone(659.25, 0.42, { gain: 0.08, delay: 0.11 });
   },
   denial() { tone(140, 0.16, { type: 'square', gain: 0.05, slideTo: 95 }); noiseBurst(0.08, 0.04, 500); },
+  fizz() { noiseBurst(0.7, 0.12, 6500, 0, 'highpass'); tone(1180, 0.55, { gain: 0.05, slideTo: 240 }); },
+  jamSet() { tone(196, 0.5, { type: 'triangle', gain: 0.16, slideTo: 131 }); tone(392, 0.35, { gain: 0.06, delay: 0.07 }); },
+  spoil() { noiseBurst(0.45, 0.11, 2400, 0, 'highpass'); tone(311, 0.6, { type: 'triangle', gain: 0.12, slideTo: 98 }); },
+  cap() { tone(165, 0.18, { type: 'triangle', gain: 0.16, slideTo: 110 }); noiseBurst(0.1, 0.05, 900); },
+  coin() { tone(1318, 0.22, { gain: 0.1 }); tone(1760, 0.34, { gain: 0.09, delay: 0.09 }); },
   matched(n) {
     const scale = [659.25, 783.99, 987.77, 1174.66];
     tone(scale[Math.min(n - 1, 3)], 0.5, { gain: 0.13 });
@@ -231,12 +240,12 @@ function showScreen(name) {
   if (name === 'settings') refreshSettings();
 }
 function takings() {
-  return Object.values(save.best).reduce((sum, b) => sum + (b.score || 0), 0);
+  return save.coins || 0; // tip coins in the till
 }
 function refreshMenu() {
   const t = takings();
-  $('menu-takings').textContent = t > 0
-    ? `Tonight’s takings so far: ${t} coins · ${Object.keys(save.best).length} of ${LEVELS.length} orders served`
+  $('menu-takings').textContent = Object.keys(save.best).length
+    ? `Tip coins in the till: ${t}c · ${Object.keys(save.best).length} of ${LEVELS.length} orders served`
     : 'No orders served yet tonight — the candles are lit.';
   $('btn-play').textContent = Object.keys(save.best).length ? 'Back to the shelf' : 'Open the shop';
 }
@@ -263,6 +272,7 @@ function refreshOrders() {
         <span class="oc-name">${level.name}</span>
         <span class="oc-customer">${level.customer}</span>
         <span class="oc-meta">par ${level.par} · budget ${level.budget}` +
+        (level.volatility ? ' · volatility' : level.patience != null ? ' · patience & tips' : level.reactions ? ' · reactions' : '') +
         (best ? ` · <span class="oc-rank">rank ${best.rank}</span> · best ${best.score}` : ' · not yet served') +
         `</span>`;
       btn.addEventListener('click', () => { ensureAudio(); startLevel(i); });
@@ -307,6 +317,7 @@ function startLevel(index) {
   particles.length = 0;
   stamps.clear(); wiggles.clear(); slosh.clear();
   $('hint').textContent = state.level.hint;
+  $('buy-picker').classList.add('hidden');
   showScreen('playing');
   updateHud();
 }
@@ -335,6 +346,36 @@ function updateHud() {
   $('hud-candle').classList.toggle('out', left <= 0 || state.status !== 'playing');
   setMusicLift(matchedCount(state), orderCount(level));
   $('hud-score').textContent = `Score ${scoreFor(state)}`;
+  const patience = patienceFor(level);
+  const patEl = $('hud-patience');
+  if (patience != null) {
+    const leftP = patienceLeft(level, state.moves);
+    patEl.textContent = leftP > 0
+      ? `Patience ${leftP} · tip 10c/move · till ${takings()}c`
+      : `Patience spent · till ${takings()}c`;
+    patEl.classList.remove('hidden');
+    patEl.classList.toggle('low', leftP <= 2 && state.status === 'playing');
+  } else {
+    patEl.classList.add('hidden');
+  }
+  // Counter buttons for the open pages only.
+  const capBtn = $('btn-cap');
+  capBtn.classList.toggle('hidden', !level.volatility);
+  if (level.volatility) {
+    const target = selected >= 0 ? selected : cursor;
+    capBtn.innerHTML = state.sealed[target]
+      ? `Break wax seal · ${level.flasks[target].name} <span class="key">C</span>`
+      : `Wax-cap ${level.flasks[target].name} <span class="key">C</span>`;
+  }
+  const buyBtn = $('btn-buy');
+  buyBtn.classList.toggle('hidden', patience == null);
+  if (patience != null) {
+    buyBtn.innerHTML = state.bought
+      ? 'Measure bought ✓'
+      : `Buy measure ${EXTRA_MEASURE_COST}c · till ${takings()}c <span class="key">B</span>`;
+  }
+  // The counter note gives way once the M4 buttons take the row.
+  $('controls-note').classList.toggle('hidden', patience != null || !!level.volatility);
   $('btn-bell').classList.toggle('ready', state.status === 'playing' && allMatched(state));
 }
 function onWon() {
@@ -342,9 +383,17 @@ function onWon() {
   const score = scoreFor(state);
   const rank = rankFor(level, state.moves);
   const prev = save.best[level.id];
+  const tip = tipFor(level, state.moves);
+  // Tip coins land in the till once per improvement, so replaying
+  // an order cannot farm the till.
+  const tipAwarded = Math.max(0, tip - (prev && prev.tip ? prev.tip : 0));
+  save.coins = (save.coins || 0) + tipAwarded;
   if (!prev || score > prev.score) {
-    save.best[level.id] = { score, rank, moves: state.moves };
+    save.best[level.id] = { score, rank, moves: state.moves, tip: Math.max(tip, prev && prev.tip ? prev.tip : 0) };
+  } else if (tipAwarded > 0) {
+    prev.tip = tip;
   }
+  if (tipAwarded > 0) sfx.coin();
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, level.id + 1));
   persist();
   $('complete-title').textContent = `${level.name} — served`;
@@ -352,6 +401,7 @@ function onWon() {
   $('complete-score').textContent = `Score ${score}`;
   $('complete-detail').textContent =
     `Served in ${state.moves} moves (par ${level.par}, ${movesLeft(state)} to spare). ` +
+    (tip > 0 ? `Tip ${tip}c${tipAwarded > 0 ? ` into the till (now ${takings()}c)` : ' — already banked from a better serve'}. ` : '') +
     (levelIndex + 1 < LEVELS.length ? 'The next page of the order book is open.' : 'That was the last order on tonight’s shelf.');
   $('btn-next').textContent = levelIndex + 1 < LEVELS.length ? 'Next order' : 'Back to the shop sign';
   sfx.win();
@@ -400,6 +450,33 @@ function act(action) {
       const rect = layout && layout.flasks[e.flask];
       if (rect) burst(rect.cx, rect.y + rect.h * 0.4, '#d9b45f', 22, 150, 200);
       toast(`${state.level.flasks[e.flask].name} matches its recipe ✓`, 'match');
+    } else if (e.type === 'reaction') {
+      const rect = layout && layout.flasks[e.flask];
+      if (e.result === 'fizz') {
+        sfx.fizz(); addTrauma(0.22);
+        if (rect) burst(rect.cx, rect.y + 16, '#8fc4b8', 26, 170, 120);
+        toast(`Fizz! Emberroot over frostmint — both measures lost in ${state.level.flasks[e.flask].name}.`, 'denial');
+      } else {
+        sfx.jamSet();
+        if (rect) burst(rect.cx, rect.y + rect.h * 0.45, '#c47a86', 18, 110, 180);
+        toast(`Plum over honey sets to plum jam in ${state.level.flasks[e.flask].name} ✓`, 'match');
+      }
+    } else if (e.type === 'spoiled') {
+      sfx.spoil(); addTrauma(0.25);
+      const rect = layout && layout.flasks[e.flask];
+      if (rect) burst(rect.cx, rect.y + 10, '#e08a5f', 24, 150, 160);
+      toast(`The emberroot on ${state.level.flasks[e.flask].name} spoiled and burned away!`, 'denial');
+    } else if (e.type === 'cap') {
+      sfx.cap();
+      toast(`${state.level.flasks[e.flask].name} sealed with wax — its emberroot clock is paused.`);
+    } else if (e.type === 'uncap') {
+      sfx.cap();
+      toast(`Wax seal broken on ${state.level.flasks[e.flask].name}.`);
+    } else if (e.type === 'bought') {
+      save.coins = Math.max(0, (save.coins || 0) - e.cost);
+      persist(); sfx.coin();
+      $('buy-picker').classList.add('hidden');
+      toast(`One measure of ${INGREDIENTS[e.measure].name.toLowerCase()} into the spare flask — ${e.cost}c from the till.`, 'match');
     } else if (e.type === 'bell-wrong') {
       bellFlourishAt = now();
       candleFlareAt = now(); catStartleAt = now();
@@ -425,7 +502,8 @@ function act(action) {
       toast(`${state.level.flasks[lost].name} no longer matches its recipe.`, 'denial');
     }
   }
-  if (action.type === 'pour' && matchedCount(state) === before &&
+  if (action.type === 'pour' && !r.events.some((e) => e.type === 'reaction' || e.type === 'spoiled') &&
+      matchedCount(state) === before &&
       !state.level.flasks.some((f, i) => beforeMatched[i] && !flaskMatches(state, i))) {
     $('hud-toast').classList.add('hidden');
     feedback = { text: '', kind: '', at: now() };
@@ -443,6 +521,14 @@ function tapFlask(i) {
   ensureAudio();
   cursor = i;
   if (selected === -1) {
+    if (state.sealed[i]) {
+      toast(`${state.level.flasks[i].name} is sealed with wax — press C to break the seal.`, 'denial');
+      wiggles.set(i, now());
+      denialRings.set(i, now());
+      sfx.denial();
+      updateHud();
+      return;
+    }
     if (state.flasks[i].length === 0) {
       toast(`${state.level.flasks[i].name} is empty — nothing to pour.`, 'denial');
       wiggles.set(i, now());
@@ -452,12 +538,14 @@ function tapFlask(i) {
     }
     selected = i;
     sfx.lift();
+    updateHud();
     toast(`${state.level.flasks[i].name} lifted — tap a flask to pour one measure of ${INGREDIENTS[state.flasks[i][state.flasks[i].length - 1]].name}.`);
     return;
   }
   if (selected === i) {
     selected = -1;
     sfx.setDown();
+    updateHud();
     return;
   }
   const from = selected;
@@ -474,6 +562,27 @@ function ringBell() {
   if (!state || screen !== 'playing') return;
   selected = -1;
   act({ type: 'bell' });
+}
+function capOrUncap() {
+  if (!state || screen !== 'playing') return;
+  const target = selected >= 0 ? selected : cursor;
+  selected = -1;
+  act({ type: state.sealed[target] ? 'uncap' : 'cap', flask: target });
+}
+function toggleBuyPicker() {
+  if (!state || screen !== 'playing') return;
+  if (patienceFor(state.level) == null) {
+    toast('No tips change hands on this order — that page opens later.', 'denial');
+    return;
+  }
+  $('buy-picker').classList.toggle('hidden');
+  if (!$('buy-picker').classList.contains('hidden')) {
+    toast(`Buy one measure into the spare flask for ${EXTRA_MEASURE_COST}c — choose: E emberroot · F frostmint · P plum · H honey.`);
+  }
+}
+function buyMeasure(measure) {
+  if (!state || screen !== 'playing') return;
+  act({ type: 'buy', measure, coins: takings() });
 }
 
 // --- Layout --------------------------------------------------------
@@ -991,13 +1100,51 @@ function drawFlask(i, t) {
   ctx.strokeStyle = 'rgba(220,235,225,0.8)'; ctx.lineWidth = 1.6;
   rr(cx - w * 0.21, baseY - h - 5, w * 0.42, 9, 4); ctx.stroke();
 
-  // Cork when the recipe matches (or sealed, M4).
+  // Cork when the recipe matches; amber wax when sealed by hand.
   const matched = def.kind === 'order' && flaskMatches(state, i);
-  if (matched || state.sealed[i]) {
+  if (matched) {
     ctx.fillStyle = '#8a6238';
     rr(cx - w * 0.15, baseY - h - 17, w * 0.3, 15, 4); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.fillRect(cx - w * 0.15, baseY - h - 8, w * 0.3, 2.4);
+  }
+  if (state.sealed && state.sealed[i]) {
+    const wax = ctx.createRadialGradient(cx - 4, baseY - h - 14, 2, cx, baseY - h - 8, w * 0.24);
+    wax.addColorStop(0, '#eec27a'); wax.addColorStop(0.6, '#c98a2d'); wax.addColorStop(1, '#8f5f1a');
+    ctx.fillStyle = wax;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - h - 8, w * 0.2, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Wax drips down the neck.
+    for (const dx of [-0.13, 0.02, 0.14]) {
+      rr(cx + dx * w - 3, baseY - h - 6, 6, 16 + Math.abs(dx) * 40, 3); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(43,32,21,0.85)';
+    ctx.font = '700 11px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WAX', cx, baseY - h - 8);
+  }
+  // Volatility pips: emberroot on top, counting to spoil.
+  const exposure = state.exposure ? state.exposure[i] : 0;
+  if (state.level.volatility && exposure > 0 && !state.sealed[i] &&
+      stack[stack.length - 1] === 'ember' && !matched) {
+    const limit = VOLATILE.ember;
+    const urgent = exposure >= limit - 1;
+    const pulse = urgent && settings.flash ? 0.65 + 0.35 * Math.sin(t / 130) : 1;
+    for (let k = 0; k < limit; k++) {
+      const px = cx + (k - (limit - 1) / 2) * 17;
+      const py = baseY - h - 34;
+      ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = k < exposure
+        ? `rgba(224,90,50,${pulse})` : 'rgba(236,220,184,0.28)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(43,32,21,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    ctx.fillStyle = urgent ? `rgba(255,150,90,${pulse})` : 'rgba(236,220,184,0.92)';
+    ctx.font = 'italic 700 12.5px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(urgent ? 'emberroot spoils next move!' : 'emberroot exposed',
+      cx, baseY - h - 52);
   }
 
   // Parchment label with twine: number + name.
@@ -1172,8 +1319,13 @@ function drawRecipeCard(t) {
     }
   });
 
-  // Sealed pages: depth systems locked as "?" chips (M4 opens them).
-  const chips = ['? Reactions', '? Patience & tips', '? Volatility'];
+  // The three pages: open systems named with their rule, sealed
+  // ones still marked "?" until their order arrives.
+  const chips = [
+    level.reactions ? '✓ Reactions' : '? Reactions',
+    level.patience != null ? '✓ Patience' : '? Patience',
+    level.volatility ? '✓ Volatility' : '? Volatility',
+  ];
   const chipY = card.y + card.h - chipsH + 8;
   ctx.font = `italic ${13 * s}px Georgia, serif`;
   let chipX = card.x + 18;
@@ -1192,7 +1344,14 @@ function drawRecipeCard(t) {
   ctx.textAlign = 'left';
   ctx.font = 'italic 12px Georgia, serif';
   ctx.fillStyle = 'rgba(107,84,58,0.85)';
-  ctx.fillText('sealed pages — the shop is not ready for these yet', card.x + 18, chipY + 44, card.w - 36);
+  const pageLine = level.volatility
+    ? 'emberroot on top spoils in 4 moves — cover, pour on, or wax-cap (C)'
+    : level.patience != null
+      ? `serve within patience ${level.patience} for a tip · 30c buys a measure (B)`
+      : level.reactions
+        ? 'plum over honey → jam (J) · emberroot over frostmint fizzes'
+        : 'sealed pages — the shop is not ready for these yet';
+  ctx.fillText(pageLine, card.x + 18, chipY + 44, card.w - 36);
 }
 
 function drawPourAnims(t) {
@@ -1297,6 +1456,7 @@ function drawMenuFlasks(t) {
     },
     flasks: MENU_STACKS,
     sealed: MENU_STACKS.map(() => false),
+    exposure: MENU_STACKS.map(() => 0),
   };
   selected = -1;
   for (let i = 0; i < 7; i++) drawFlask(i, t);
@@ -1394,6 +1554,10 @@ document.addEventListener('keydown', (ev) => {
     } else if (key === ' ') {
       ev.preventDefault();
       ringBell();
+    } else if (key === 'c' || key === 'C') {
+      capOrUncap();
+    } else if (key === 'b' || key === 'B') {
+      toggleBuyPicker();
     } else if (key === 'r' || key === 'R') {
       restart();
     } else if (key === 'p' || key === 'P' || key === 'Escape') {
@@ -1423,6 +1587,11 @@ $('btn-resume').addEventListener('click', () => showScreen('playing'));
 $('btn-pause-restart').addEventListener('click', () => restart());
 $('btn-quit').addEventListener('click', () => { selected = -1; showScreen('menu'); });
 $('btn-bell').addEventListener('click', () => ringBell());
+$('btn-cap').addEventListener('click', () => capOrUncap());
+$('btn-buy').addEventListener('click', () => toggleBuyPicker());
+document.querySelectorAll('.buy-chip').forEach((chip) => {
+  chip.addEventListener('click', () => buyMeasure(chip.dataset.measure));
+});
 $('btn-restart').addEventListener('click', () => { if (screen === 'playing') restart(); });
 $('btn-mute').addEventListener('click', () => {
   ensureAudio();
@@ -1481,6 +1650,18 @@ window.__tincture = {
       unlocked: effectiveUnlocked(),
       best: JSON.parse(JSON.stringify(save.best)),
       takings: takings(),
+      coins: takings(),
+      patience: state ? patienceFor(state.level) : null,
+      patienceLeft: state ? patienceLeft(state.level, state.moves) : null,
+      tip: state ? tipFor(state.level, state.moves) : null,
+      exposure: state ? state.exposure.slice() : null,
+      sealed: state ? state.sealed.slice() : null,
+      bought: state ? state.bought : null,
+      systems: state ? {
+        reactions: !!state.level.reactions,
+        patience: state.level.patience != null,
+        volatility: !!state.level.volatility,
+      } : null,
       feedback: { ...feedback },
       settings: { ...settings },
       muted: save.muted,
@@ -1490,6 +1671,9 @@ window.__tincture = {
   },
   act(action) { return act(action); },
   pour(from, to) { return act({ type: 'pour', from, to }); },
+  cap(flask) { return act({ type: 'cap', flask }); },
+  uncap(flask) { return act({ type: 'uncap', flask }); },
+  buy(measure) { return act({ type: 'buy', measure, coins: takings() }); },
   bell() { return act({ type: 'bell' }); },
   tap(i) { tapFlask(i); },
   startLevel(id) { startLevel(id - 1); },

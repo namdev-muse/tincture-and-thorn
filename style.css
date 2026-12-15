@@ -1,4 +1,4 @@
-/* Tincture & Thorn v0.3.0 — candlelit apothecary UI kit.
+/* Tincture & Thorn v0.4.0 — candlelit apothecary UI kit.
    Bottle-green, amber glass, parchment labels, brass, walnut.
    Custom-authored for this game; nothing framework-default. */
 :root {
@@ -38,6 +38,8 @@ body.contrast { --parchment: #fff3d6; --ink: #160f08; --cream: #fff8e6; }
   box-shadow: 0 6px 18px rgba(0,0,0,.55);
 }
 .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hud-left { flex-direction: column; align-items: flex-start; gap: 0; }
+.hud-sub { display: flex; gap: 14px; align-items: baseline; }
 .hud-center { text-align: center; flex: 0 1 380px; display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
 .hud-moves-col { flex: 1 1 auto; min-width: 0; }
 /* The moves candle: wax burns down with the moves, brass tick = par. */
@@ -85,6 +87,8 @@ body.contrast { --parchment: #fff3d6; --ink: #160f08; --cream: #fff8e6; }
   color: var(--cream); white-space: nowrap;
 }
 #hud-match { color: var(--parchment-deep); font-style: italic; white-space: nowrap; }
+#hud-patience { color: var(--brass-bright); font-style: italic; white-space: nowrap; }
+#hud-patience.low { color: #e08a5f; }
 #hud-moves {
   font-variant: small-caps; letter-spacing: .08em; font-size: 1.5rem;
   color: var(--brass-bright); line-height: 1.05; white-space: nowrap;
@@ -114,7 +118,7 @@ body.contrast { --parchment: #fff3d6; --ink: #160f08; --cream: #fff8e6; }
 
 /* --- Hint: a chalked line above the counter --- */
 #hint {
-  position: fixed; left: 34.5%; transform: translateX(-50%); bottom: 84px; z-index: 4;
+  position: fixed; left: 34.5%; transform: translateX(-50%); bottom: 92px; z-index: 4;
   max-width: min(92vw, 760px); text-align: center;
   color: var(--parchment); font-style: italic; font-size: 1.02rem;
   text-shadow: 0 2px 8px rgba(0,0,0,.9);
@@ -131,6 +135,16 @@ body.contrast { --parchment: #fff3d6; --ink: #160f08; --cream: #fff8e6; }
   box-shadow: 0 -6px 18px rgba(0,0,0,.55);
 }
 #controls-note { color: var(--parchment-deep); font-style: italic; font-size: .92rem; }
+#controls { flex-wrap: wrap; }
+#buy-picker { display: inline-flex; gap: 6px; align-items: center; }
+.buy-chip {
+  width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  font-weight: 700; color: var(--cream); text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+.buy-chip[data-measure="ember"] { background: radial-gradient(circle at 35% 30%, #e08a5f, #b8452e 60%, #7e2a1c); }
+.buy-chip[data-measure="frost"] { background: radial-gradient(circle at 35% 30%, #8fc4b8, #3f7d74 60%, #28544d); }
+.buy-chip[data-measure="plum"] { background: radial-gradient(circle at 35% 30%, #a86a8c, #6e3555 60%, #4a2239); }
+.buy-chip[data-measure="honey"] { background: radial-gradient(circle at 35% 30%, #eec27a, #c98a2d 60%, #8f5f1a); }
 button {
   font-family: inherit; font-variant: small-caps; letter-spacing: .05em;
   font-size: 1.02rem; cursor: pointer; color: var(--ink);
