@@ -1,5 +1,25 @@
 # Devlog — Tincture & Thorn
 
+## v0.4.0 — The sealed pages open (M4 depth systems, 2026-12-15)
+
+The three seeded systems now bind, one at a time in teaching order,
+then combined. Reactions from order 5: plum over honey sets to plum
+jam and every recipe from there asks for jam by name, so the par route
+must make it; emberroot over frostmint fizzes both measures away.
+Patience & tips from order 7: Old Tam waits 16 moves and tips 50c for
+a par serve, the midwife waits par+1; tips bank in a till (once per
+improvement, no farming) and 30c buys one extra measure into the spare
+flask per order — the rescue for a fizzed or spoiled measure.
+Volatility from order 9: emberroot on top spoils after 4 exposed
+moves, pips counting down over the flask; cover it, pour it on, or
+wax-cap the flask (C) to pause the clock. On the order-9 par route the
+emberroot sits at 3 of 4 — the clock prices even the perfect route.
+Orders 5–12 were re-shelved so no recipe or shelf starts with a
+reacting pair, pars re-certified by the exact solver (now cap-aware,
+with a jam-aware heuristic): 8/10/14/11/13/15/11/14/13/14/15/16.
+Greedy bots still fail everywhere — order 9 was re-shelved twice until
+they did.
+
 ## v0.3.0 — The shop breathes (M3 feel & juice, 2026-12-15)
 
 Feel pass. The pour is now a physical act: the source flask lifts,
