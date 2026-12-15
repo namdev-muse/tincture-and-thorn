@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.1.0 — smoke tests for the pure sim:
+// Tincture & Thorn v0.2.0 — smoke tests for the pure sim:
 // pour rules, named denials, the bell, budgets, scoring, solver-
 // certified pars, and the three seeded depth systems (reactions,
 // patience & tips, volatility) that M4 will bind.
@@ -17,8 +17,17 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', VERSION === '0.1.0');
-check('three orders on the shelf', LEVELS.length === 3);
+check('version is 0.2.0', VERSION === '0.2.0');
+check('twelve orders on the shelf', LEVELS.length === 12);
+check('three acts of four orders',
+  ['Act I · First Lamplight', 'Act II · The Deep Shelves', 'Act III · The Thorn Cabinet']
+    .every((act) => LEVELS.filter((l) => l.act === act).length === 4));
+check('sawtooth pars with rest beats before spikes',
+  LEVELS[3].par < LEVELS[2].par && LEVELS[6].par < LEVELS[5].par &&
+  LEVELS[9].par < LEVELS[8].par && LEVELS[11].par === Math.max(...LEVELS.map((l) => l.par)),
+  LEVELS.map((l) => l.par).join(','));
+check('every order plants a named depth-system seed',
+  LEVELS.every((l) => typeof l.seed === 'string' && l.seed.length > 10));
 check('every ingredient has name, glyph and colours',
   Object.values(INGREDIENTS).every((i) => i.name && i.glyph && i.colour && i.deep && i.pale));
 

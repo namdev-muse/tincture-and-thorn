@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.1.0 — bot gates. The solver route wins at
+// Tincture & Thorn v0.2.0 — bot gates. The solver route wins at
 // par on every order; random (500 seeded runs per order, bell
 // included in its choices), greedy-match, greedy-lookahead,
 // same-pour-repeat and no-input bots must fail every order.

@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.1.0 — screenshot sweep for eye inspection:
+// Tincture & Thorn v0.2.0 — screenshot sweep for eye inspection:
 // menu + active play at 1280x720 / 2560x1080 / 1080x2340, order
 // book, order 2/3 play, a pour motion sequence (anticipation →
 // stream → settled), complete and fail states.
@@ -68,6 +68,16 @@ try {
   await playRoute(page, 2, 7);
   await page.waitForTimeout(500);
   check('order3 mid-play', await game.shot(path.join(OUT, 'order3-thorn-1280x720.png')));
+
+  // Late orders mid-play: Act II spike and the climax.
+  await game.goto('?level=8&unlock=1');
+  await playRoute(page, 7, 7);
+  await page.waitForTimeout(500);
+  check('order8 mid-play', await game.shot(path.join(OUT, 'order8-hearths-1280x720.png')));
+  await game.goto('?level=12&unlock=1');
+  await playRoute(page, 11, 8);
+  await page.waitForTimeout(500);
+  check('order12 mid-play', await game.shot(path.join(OUT, 'order12-last-customer-1280x720.png')));
 
   // Complete state (full solver route on order 1).
   await game.goto('?level=1&unlock=1');

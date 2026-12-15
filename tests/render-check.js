@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.1.0 — headless render check: showpiece menu
+// Tincture & Thorn v0.2.0 — headless render check: showpiece menu
 // over the live apothecary, order book / how-to / settings screens,
 // a full solver playthrough of order 1 through public inputs at
 // par, named denials with visible toast, keyboard play, canvas
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apothecary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.1.0', inf.version === '0.1.0');
+  check('version is 0.2.0', inf.version === '0.2.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is TINCTURE & THORN', /TINCTURE/.test(menuText) && /THORN/.test(menuText));
   check('primary action is Open the shop',
@@ -29,13 +29,15 @@ try {
         el.getBoundingClientRect().bottom <= window.innerHeight;
     }));
 
-  // Order book: 3 cards, later orders sealed before unlock.
+  // Order book: 12 cards across three acts, later orders sealed.
   await page.click('#btn-orders');
   await page.waitForTimeout(350);
   check('order book opens', (await info()).screen === 'orders');
-  check('3 order cards', await page.locator('.order-card').count() === 3);
-  check('orders 2-3 sealed before unlock',
-    await page.locator('.order-card:disabled').count() === 2);
+  check('12 order cards', await page.locator('.order-card').count() === 12);
+  check('orders 2-12 sealed before unlock',
+    await page.locator('.order-card:disabled').count() === 11);
+  check('order cards show their act',
+    /Act III/.test(await page.locator('#order-grid').innerText()));
   await page.click('#btn-orders-back');
   await page.waitForTimeout(300);
 
@@ -180,11 +182,11 @@ try {
 // Deep links in a fresh context.
 const deep = await launchGame({ width: 1280, height: 720 });
 try {
-  await deep.goto('?level=3&unlock=1');
+  await deep.goto('?level=12&unlock=1');
   const inf = await deep.page.evaluate(() => window.__tincture.info());
-  check('deep link ?level=3 starts order 3 playing',
-    inf.screen === 'playing' && inf.level === 3 && inf.par === LEVELS[2].par);
-  check('deep link unlock opens the book', inf.unlocked === 3);
+  check('deep link ?level=12 starts order 12 playing',
+    inf.screen === 'playing' && inf.level === 12 && inf.par === LEVELS[11].par);
+  check('deep link unlock opens the book', inf.unlocked === 12);
   check('deep link zero console errors', deep.errors.length === 0, deep.errors.join(' | '));
 } finally {
   await deep.close();
