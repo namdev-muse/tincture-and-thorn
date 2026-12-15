@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.2.0 — headless render check: showpiece menu
+// Tincture & Thorn v0.3.0 — headless render check: showpiece menu
 // over the live apothecary, order book / how-to / settings screens,
 // a full solver playthrough of order 1 through public inputs at
 // par, named denials with visible toast, keyboard play, canvas
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apothecary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.2.0', inf.version === '0.2.0');
+  check('version is 0.3.0', inf.version === '0.3.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is TINCTURE & THORN', /TINCTURE/.test(menuText) && /THORN/.test(menuText));
   check('primary action is Open the shop',
@@ -75,6 +75,10 @@ try {
   await page.waitForTimeout(500);
   inf = await info();
   check('order 1 playing', inf.screen === 'playing' && inf.level === 1 && inf.moves === 0);
+  check('par named in HUD beside moves left (M2 blemish fixed)',
+    /Moves left 11 · par 8/.test(await page.locator('#hud-moves').innerText()));
+  check('moves candle present with par tick',
+    await page.evaluate(() => !!document.querySelector('#hud-candle #hud-par-tick')));
   check('hint teaches the pour rule at first contact',
     /top measure pours/i.test(await page.locator('#hint').innerText()));
   await page.keyboard.press('1'); // Ember Plum is empty
@@ -102,6 +106,7 @@ try {
   await page.keyboard.press('7');
   await page.waitForTimeout(350);
   inf = await info();
+  check('pour animation running (source flask tipping)', inf.juice.pouring === true);
   check('key 7 pours plum into the spare',
     inf.moves === 1 && inf.flasks[6].join() === 'plum' && inf.selected === -1,
     JSON.stringify(inf.flasks));

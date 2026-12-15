@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.2.0 — smoke tests for the pure sim:
+// Tincture & Thorn v0.3.0 — smoke tests for the pure sim:
 // pour rules, named denials, the bell, budgets, scoring, solver-
 // certified pars, and the three seeded depth systems (reactions,
 // patience & tips, volatility) that M4 will bind.
@@ -17,7 +17,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.2.0', VERSION === '0.2.0');
+check('version is 0.3.0', VERSION === '0.3.0');
 check('twelve orders on the shelf', LEVELS.length === 12);
 check('three acts of four orders',
   ['Act I · First Lamplight', 'Act II · The Deep Shelves', 'Act III · The Thorn Cabinet']

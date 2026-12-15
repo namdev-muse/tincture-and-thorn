@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.2.0 — screenshot sweep for eye inspection:
+// Tincture & Thorn v0.3.0 — screenshot sweep for eye inspection:
 // menu + active play at 1280x720 / 2560x1080 / 1080x2340, order
 // book, order 2/3 play, a pour motion sequence (anticipation →
 // stream → settled), complete and fail states.
@@ -49,7 +49,7 @@ try {
   await page.waitForTimeout(420);
   check('motion a: flask lifted', await game.shot(path.join(OUT, 'motion-a-lifted-1280x720.png')));
   await page.evaluate(() => window.__tincture.tap(6)); // pour into spare
-  await page.waitForTimeout(210);
+  await page.waitForTimeout(340);
   check('motion b: pour stream', await game.shot(path.join(OUT, 'motion-b-pour-1280x720.png')));
   await page.waitForTimeout(650);
   check('motion c: settled', await game.shot(path.join(OUT, 'motion-c-settled-1280x720.png')));
