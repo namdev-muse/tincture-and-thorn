@@ -1,4 +1,4 @@
-/* Tincture & Thorn v0.1.0 — candlelit apothecary UI kit.
+/* Tincture & Thorn v0.3.0 — candlelit apothecary UI kit.
    Bottle-green, amber glass, parchment labels, brass, walnut.
    Custom-authored for this game; nothing framework-default. */
 :root {
@@ -38,7 +38,48 @@ body.contrast { --parchment: #fff3d6; --ink: #160f08; --cream: #fff8e6; }
   box-shadow: 0 6px 18px rgba(0,0,0,.55);
 }
 .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.hud-center { text-align: center; flex: 0 1 340px; }
+.hud-center { text-align: center; flex: 0 1 380px; display: flex; align-items: flex-end; justify-content: center; gap: 12px; }
+.hud-moves-col { flex: 1 1 auto; min-width: 0; }
+/* The moves candle: wax burns down with the moves, brass tick = par. */
+#hud-candle { position: relative; width: 22px; height: 52px; flex: 0 0 auto; }
+#hud-flame {
+  position: absolute; left: 50%; bottom: 42px; width: 11px; height: 17px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 78%, #fff3d6 0 22%, #eec27a 48%, rgba(201,122,61,.0) 78%);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  transform-origin: 50% 100%;
+  animation: flame-sway 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 7px rgba(238,194,122,.85));
+}
+@keyframes flame-sway {
+  0%, 100% { transform: translateX(-50%) rotate(-3deg) scaleY(1); }
+  50% { transform: translateX(-50%) rotate(3.5deg) scaleY(1.12); }
+}
+#hud-candle.low #hud-flame { animation: flame-sputter .38s steps(2, end) infinite; }
+@keyframes flame-sputter {
+  0%, 100% { transform: translateX(-50%) rotate(-7deg) scale(.82, .9); opacity: .75; }
+  50% { transform: translateX(-50%) rotate(6deg) scale(1.05, 1.18); opacity: 1; }
+}
+#hud-candle.out #hud-flame { display: none; }
+#hud-wax {
+  position: absolute; left: 50%; bottom: 6px; width: 15px; height: 34px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #d9c08e, #f4e8c8 45%, #c9a86a);
+  border-radius: 3px 3px 2px 2px;
+  box-shadow: inset 0 3px 4px rgba(255,250,230,.9);
+  transition: height .45s ease;
+}
+#hud-par-tick {
+  position: absolute; left: -4px; right: -4px; bottom: 7px; height: 2px;
+  background: var(--brass-bright);
+  box-shadow: 0 0 4px rgba(217,180,95,.9);
+}
+#hud-candle-dish {
+  position: absolute; left: 50%; bottom: 0; width: 26px; height: 7px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 30%, #d9b45f, #8a6238 75%);
+  border-radius: 50%;
+}
 #hud-order {
   font-variant: small-caps; letter-spacing: .06em; font-size: 1.25rem;
   color: var(--cream); white-space: nowrap;
@@ -111,6 +152,14 @@ button.primary {
   color: #2e1f08; font-size: 1.18rem; padding: 11px 26px; border-color: #5e4718;
 }
 #btn-bell.ready { animation: bell-pulse 1.1s ease-in-out infinite; }
+#btn-bell.ringing { animation: bell-swing .65s ease-in-out; }
+@keyframes bell-swing {
+  0%, 100% { transform: rotate(0); }
+  18% { transform: rotate(-4.5deg) translateY(-2px); }
+  42% { transform: rotate(3.6deg); }
+  66% { transform: rotate(-2.2deg); }
+  84% { transform: rotate(1.2deg); }
+}
 @keyframes bell-pulse {
   0%, 100% { filter: brightness(1); transform: scale(1); }
   50% { filter: brightness(1.22); transform: scale(1.045); }
@@ -216,6 +265,8 @@ button.primary {
 }
 @media (max-aspect-ratio: 1/1) {
   #hint { left: 50%; }
+  #hud-match { display: none; }
+  #hud button { white-space: nowrap; }
 }
 @media (max-width: 760px) {
   #hud { gap: 8px; padding: 7px 10px 8px; }

@@ -28,9 +28,16 @@ the shop bell before your moves run out.
   other finish.
 
 Four ingredients — **emberroot**, **frostmint**, **plum**, **honey** — each
-stamped with its own glyph, so measures never read by colour alone.
+stamped with its own glyph, so measures never read by colour alone, and
+each pours in its own voice: emberroot crackles, frostmint rings glassy,
+plum is low and round, honey slow and thick. The source flask lifts and
+tips over its destination as it pours; the **moves candle** in the top
+strip burns down as you spend moves, its brass tick marking par (named
+beside the moves left); ringing the bell flares the shop candle and
+startles the cat. As recipes match, a harmony voice wakes in the music;
+undo a match and the chime steps back down, told plainly in the toast.
 
-## The shelf tonight (v0.2.0)
+## The shelf tonight (v0.3.0)
 
 Twelve orders in three acts — *Act I · First Lamplight* (pars 8–14),
 *Act II · The Deep Shelves* (12–15) and *Act III · The Thorn Cabinet*

@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.2.0 — candlelit apothecary pouring puzzle.
+// Tincture & Thorn v0.3.0 — candlelit apothecary pouring puzzle.
 // Vanilla Canvas 2D, no build step. The sim lives in physics.js
 // (pure, solver-certified); this file owns the shop: the dusk-lit
 // shelf, authored glass flasks, pour arcs, the brass bell, Web
@@ -62,6 +62,9 @@ const particles = [];   // {x,y,vx,vy,life,maxLife,colour,size,grav}
 const stamps = new Map(); // flask index -> t0 of ✓ stamp pop
 const wiggles = new Map(); // flask index -> t0 of denial wiggle
 let bellFlourishAt = -1e9;
+let candleFlareAt = -1e9;  // bell makes the candle flare
+let catStartleAt = -1e9;   // ...and the cat startle
+const denialRings = new Map(); // flask index -> t0 of refusal ring
 let slosh = new Map();  // flask index -> {t0, amp}
 
 function now() { return performance.now(); }
@@ -108,7 +111,7 @@ function tone(freq, dur, { type = 'sine', gain = 0.16, slideTo = null, delay = 0
   osc.connect(g).connect(audio.master);
   osc.start(t); osc.stop(t + dur + 0.05);
 }
-function noiseBurst(dur, gain, filterFreq, delay = 0) {
+function noiseBurst(dur, gain, filterFreq, delay = 0, filterType = 'lowpass') {
   if (!audio || !settings.sfx) return;
   const t = audio.ctx.currentTime + delay;
   const len = Math.max(1, Math.floor(audio.ctx.sampleRate * dur));
@@ -117,7 +120,7 @@ function noiseBurst(dur, gain, filterFreq, delay = 0) {
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const src = audio.ctx.createBufferSource(); src.buffer = buf;
   const filter = audio.ctx.createBiquadFilter();
-  filter.type = 'lowpass'; filter.frequency.value = filterFreq;
+  filter.type = filterType; filter.frequency.value = filterFreq;
   const g = audio.ctx.createGain(); g.gain.value = gain;
   src.connect(filter).connect(g).connect(audio.master);
   src.start(t);
@@ -125,11 +128,32 @@ function noiseBurst(dur, gain, filterFreq, delay = 0) {
 const sfx = {
   lift() { tone(520, 0.09, { type: 'triangle', gain: 0.07, slideTo: 700 }); },
   setDown() { tone(420, 0.09, { type: 'triangle', gain: 0.06, slideTo: 300 }); },
-  pour() {
-    // A glug: falling sine with a wet noise throat.
-    tone(430, 0.34, { gain: 0.14, slideTo: 150 });
-    tone(860, 0.2, { gain: 0.045, slideTo: 320, delay: 0.05 });
-    noiseBurst(0.3, 0.05, 900);
+  pour(measure) {
+    // Each ingredient pours in its own voice: emberroot crackles,
+    // frostmint rings glassy and rises, plum is low and round,
+    // honey is slow, thick and reluctant.
+    if (measure === 'ember') {
+      tone(392, 0.3, { type: 'triangle', gain: 0.12, slideTo: 164 });
+      noiseBurst(0.34, 0.07, 3200, 0, 'highpass');
+      noiseBurst(0.2, 0.05, 5200, 0.09, 'highpass');
+    } else if (measure === 'frost') {
+      tone(880, 0.42, { gain: 0.1, slideTo: 1318 });
+      tone(1760, 0.3, { gain: 0.04, slideTo: 2093, delay: 0.04 });
+      noiseBurst(0.24, 0.03, 6000, 0, 'highpass');
+    } else if (measure === 'plum') {
+      tone(262, 0.4, { gain: 0.15, slideTo: 110 });
+      tone(523, 0.24, { gain: 0.04, slideTo: 220, delay: 0.05 });
+      noiseBurst(0.3, 0.045, 700);
+    } else { // honey
+      tone(330, 0.55, { gain: 0.13, slideTo: 98 });
+      tone(660, 0.4, { gain: 0.035, slideTo: 196, delay: 0.1 });
+      noiseBurst(0.48, 0.05, 480);
+    }
+  },
+  unmatched() {
+    // A match undone: the chime ladder, stepped back down.
+    tone(783.99, 0.3, { gain: 0.08 });
+    tone(659.25, 0.42, { gain: 0.08, delay: 0.11 });
   },
   denial() { tone(140, 0.16, { type: 'square', gain: 0.05, slideTo: 95 }); noiseBurst(0.08, 0.04, 500); },
   matched(n) {
@@ -156,19 +180,36 @@ function startMusic() {
     const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
     o.connect(gain); o.start(); return o;
   });
+  // A harmony voice that only wakes as recipes match (music lift).
+  const harmonyGain = ac.createGain(); harmonyGain.gain.value = 0;
+  harmonyGain.connect(audio.master);
+  const harmony = [392, 493.88].map((f) => {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    o.connect(harmonyGain); o.start(); return o;
+  });
   const lfo = ac.createOscillator(); lfo.frequency.value = 0.07;
   const lfoGain = ac.createGain(); lfoGain.gain.value = 0.012;
   lfo.connect(lfoGain).connect(gain.gain); lfo.start();
-  musicNodes = { gain, oscs, lfo };
+  musicNodes = { gain, oscs, lfo, harmony, harmonyGain };
 }
 function stopMusic() {
   if (!musicNodes) return;
   try {
     musicNodes.oscs.forEach((o) => o.stop());
+    musicNodes.harmony.forEach((o) => o.stop());
     musicNodes.lfo.stop();
     musicNodes.gain.disconnect();
   } catch { /* already still */ }
   musicNodes = null;
+}
+function setMusicLift(matched, total) {
+  if (!audio || !musicNodes) return;
+  const frac = total ? matched / total : 0;
+  const t = audio.ctx.currentTime;
+  musicNodes.harmonyGain.gain.cancelScheduledValues(t);
+  musicNodes.harmonyGain.gain.linearRampToValueAtTime(0.02 * frac, t + 0.8);
+  musicNodes.gain.gain.cancelScheduledValues(t);
+  musicNodes.gain.gain.linearRampToValueAtTime(0.028 + 0.014 * frac, t + 0.8);
 }
 function applyAudioSettings() {
   if (audio) audio.master.gain.value = save.muted ? 0 : settings.volume / 100;
@@ -281,9 +322,18 @@ function updateHud() {
   $('hud-match').textContent = `Recipes matched ${matchedCount(state)}/${orderCount(level)}`;
   const left = movesLeft(state);
   const movesEl = $('hud-moves');
-  movesEl.textContent = `Moves left ${left}`;
+  movesEl.textContent = `Moves left ${left} · par ${level.par}`;
   movesEl.classList.toggle('low', left <= 3 && state.status === 'playing');
   $('hud-moves-fill').style.width = `${Math.max(0, (left / level.budget) * 100)}%`;
+  // The moves candle: wax height is moves left, brass tick is par
+  // (the wax that would remain on a par finish), flame sputters low.
+  const waxH = 8 + Math.max(0, left / level.budget) * 26;
+  $('hud-wax').style.height = `${waxH}px`;
+  $('hud-flame').style.bottom = `${4 + waxH}px`;
+  $('hud-par-tick').style.bottom = `${Math.max(0, (level.budget - level.par) / level.budget) * 26}px`;
+  $('hud-candle').classList.toggle('low', left <= 3 && state.status === 'playing');
+  $('hud-candle').classList.toggle('out', left <= 0 || state.status !== 'playing');
+  setMusicLift(matchedCount(state), orderCount(level));
   $('hud-score').textContent = `Score ${scoreFor(state)}`;
   $('btn-bell').classList.toggle('ready', state.status === 'playing' && allMatched(state));
 }
@@ -320,6 +370,7 @@ function act(action) {
   if (!state || screen !== 'playing') return { ok: false, denial: 'The shop is not open.' };
   ensureAudio();
   const before = matchedCount(state);
+  const beforeMatched = state.level.flasks.map((f, i) => f.kind === 'order' && flaskMatches(state, i));
   const r = applyAction(state, action);
   if (!r.ok) {
     toast(r.denial, 'denial');
@@ -327,6 +378,7 @@ function act(action) {
     addTrauma(0.12);
     if (action.type === 'pour') {
       wiggles.set(action.to, now());
+      denialRings.set(action.to, now());
       if (state.flasks[action.from] && state.flasks[action.from].length === 0) {
         wiggles.set(action.from, now());
       }
@@ -339,7 +391,7 @@ function act(action) {
       pourAnims.push({ from: e.from, to: e.to, measure: e.measure, t0: now() });
       slosh.set(e.to, { t0: now(), amp: 1 });
       slosh.set(e.from, { t0: now(), amp: 0.6 });
-      sfx.pour();
+      sfx.pour(e.measure);
       const rect = layout && layout.flasks[e.to];
       if (rect) burst(rect.cx, rect.y + 14, INGREDIENTS[e.measure].pale, 10, 90, 320);
     } else if (e.type === 'flask-matched') {
@@ -350,16 +402,31 @@ function act(action) {
       toast(`${state.level.flasks[e.flask].name} matches its recipe ✓`, 'match');
     } else if (e.type === 'bell-wrong') {
       bellFlourishAt = now();
+      candleFlareAt = now(); catStartleAt = now();
+      ringBellButton();
       sfx.wrongBell();
       addTrauma(0.2);
       toast(`Not yet — ${e.off} flask${e.off === 1 ? '' : 's'} off. The bell is spent.`, 'denial');
     } else if (e.type === 'bell-right') {
       bellFlourishAt = now();
+      candleFlareAt = now(); catStartleAt = now();
+      ringBellButton();
+      burst(layout ? layout.w / 2 : 640, layout ? layout.h - 90 : 600, '#d9b45f', 34, 210, 300);
       sfx.bell();
       toast('Every recipe exact — served with a flourish!', 'match');
     }
   }
-  if (action.type === 'pour' && matchedCount(state) === before) {
+  // A pour that undoes a match says so, plainly, in the toast.
+  if (action.type === 'pour') {
+    const lost = state.level.flasks.findIndex((f, i) =>
+      beforeMatched[i] && !flaskMatches(state, i));
+    if (lost >= 0) {
+      sfx.unmatched();
+      toast(`${state.level.flasks[lost].name} no longer matches its recipe.`, 'denial');
+    }
+  }
+  if (action.type === 'pour' && matchedCount(state) === before &&
+      !state.level.flasks.some((f, i) => beforeMatched[i] && !flaskMatches(state, i))) {
     $('hud-toast').classList.add('hidden');
     feedback = { text: '', kind: '', at: now() };
   }
@@ -379,6 +446,7 @@ function tapFlask(i) {
     if (state.flasks[i].length === 0) {
       toast(`${state.level.flasks[i].name} is empty — nothing to pour.`, 'denial');
       wiggles.set(i, now());
+      denialRings.set(i, now());
       sfx.denial();
       return;
     }
@@ -395,6 +463,12 @@ function tapFlask(i) {
   const from = selected;
   selected = -1;
   act({ type: 'pour', from, to: i });
+}
+function ringBellButton() {
+  const btn = $('btn-bell');
+  btn.classList.remove('ringing');
+  void btn.offsetWidth; // restart the swing
+  btn.classList.add('ringing');
 }
 function ringBell() {
   if (!state || screen !== 'playing') return;
@@ -682,12 +756,14 @@ function drawCandle(t) {
   const x = portrait ? w * 0.56 : layout.card.x - 54;
   const baseY = portrait ? layout.hudH + 200 : layout.shelfY;
   const flicker = settings.flash ? Math.sin(t / 90) * 0.12 + Math.sin(t / 37) * 0.08 : 0;
+  const flareAge = (t - candleFlareAt) / 1100;
+  const flare = settings.flash && flareAge < 1 ? Math.sin(Math.min(1, flareAge) * Math.PI) : 0;
   // Glow.
-  const glow = ctx.createRadialGradient(x, baseY - 74, 6, x, baseY - 74, 150);
-  glow.addColorStop(0, `rgba(238,194,122,${0.34 + flicker})`);
+  const glow = ctx.createRadialGradient(x, baseY - 74, 6, x, baseY - 74, 150 + flare * 130);
+  glow.addColorStop(0, `rgba(238,194,122,${0.34 + flicker + flare * 0.3})`);
   glow.addColorStop(1, 'rgba(238,194,122,0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(x - 150, baseY - 224, 300, 300);
+  ctx.fillRect(x - 300, baseY - 374, 600, 600);
   // Brass holder + candle.
   ctx.fillStyle = '#8a6238';
   ctx.beginPath(); ctx.ellipse(x, baseY - 4, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -699,7 +775,7 @@ function drawCandle(t) {
   ctx.fillStyle = 'rgba(244,232,200,0.9)';
   ctx.beginPath(); ctx.ellipse(x - 8, baseY - 52, 3.4, 10, 0.15, 0, Math.PI * 2); ctx.fill();
   // Flame.
-  const fh = 20 + flicker * 26;
+  const fh = 20 + flicker * 26 + flare * 17;
   const flame = ctx.createRadialGradient(x, baseY - 82, 1, x, baseY - 82, 16);
   flame.addColorStop(0, '#fff3d6');
   flame.addColorStop(0.45, '#eec27a');
@@ -722,19 +798,22 @@ function drawCat(t, onCard = false) {
     ctx.translate(x, baseY); ctx.scale(0.66, 0.66); ctx.translate(-x, -baseY);
   }
   const breathe = Math.sin(t / 1400) * 1.6;
+  const startleAge = (t - catStartleAt) / 1300;
+  const startle = startleAge < 1 ? Math.sin(Math.min(1, startleAge) * Math.PI) : 0;
+  const headLift = startle * 13;
   ctx.fillStyle = '#17130f';
   // Curled body.
   ctx.beginPath();
   ctx.ellipse(x, baseY - 15 - breathe * 0.3, 46, 17 + breathe * 0.4, 0, 0, Math.PI * 2);
   ctx.fill();
   // Head resting on paws.
-  ctx.beginPath(); ctx.arc(x - 38, baseY - 20, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x - 38, baseY - 20 - headLift, 15, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(x - 50, baseY - 30); ctx.lineTo(x - 46, baseY - 43); ctx.lineTo(x - 38, baseY - 33);
-  ctx.moveTo(x - 34, baseY - 33); ctx.lineTo(x - 28, baseY - 44); ctx.lineTo(x - 24, baseY - 31);
+  ctx.moveTo(x - 50, baseY - 30 - headLift); ctx.lineTo(x - 46, baseY - 43 - headLift - startle * 4); ctx.lineTo(x - 38, baseY - 33 - headLift);
+  ctx.moveTo(x - 34, baseY - 33 - headLift); ctx.lineTo(x - 28, baseY - 44 - headLift - startle * 4); ctx.lineTo(x - 24, baseY - 31 - headLift);
   ctx.closePath(); ctx.fill();
   // Tail tip flicking in its sleep.
-  const flick = Math.sin(t / 900) * 5;
+  const flick = Math.sin(t / (900 - startle * 620)) * (5 + startle * 9);
   ctx.strokeStyle = '#17130f'; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x + 42, baseY - 10);
@@ -743,7 +822,13 @@ function drawCat(t, onCard = false) {
   ctx.lineCap = 'butt';
   // Closed eye + ear tint.
   ctx.strokeStyle = 'rgba(236,220,184,0.5)'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.arc(x - 42, baseY - 20, 4.5, 0.25, Math.PI - 0.25); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - 42, baseY - 20 - headLift, 4.5, 0.25, Math.PI - 0.25); ctx.stroke();
+  if (startle > 0.25) { // one amber eye opens at the bell
+    ctx.fillStyle = '#eec27a';
+    ctx.beginPath(); ctx.arc(x - 42, baseY - 21 - headLift, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#17130f';
+    ctx.beginPath(); ctx.ellipse(x - 42, baseY - 21 - headLift, 0.9, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
   if (onCard) ctx.restore();
 }
 
@@ -786,6 +871,27 @@ function flaskPath(cx, baseY, w, h) {
   ctx.closePath();
 }
 
+// While a pour animates, the source flask itself travels: it lifts,
+// leans over the destination and tips, then settles back. Returns
+// the pose {dx, dy, angle} or null at rest.
+function pourPose(i, t) {
+  const anim = pourAnims.find((a) => a.from === i);
+  if (!anim || !layout) return null;
+  const age = (t - anim.t0) / 640;
+  if (age >= 1) return null;
+  const from = layout.flasks[anim.from];
+  const to = layout.flasks[anim.to];
+  const dir = Math.sign(to.cx - from.cx) || 1;
+  const travel = Math.sin(Math.min(1, age * 1.12) * Math.PI);
+  const tipIn = Math.max(0, Math.min(1, (age - 0.14) / 0.3));
+  const tipOut = Math.max(0, Math.min(1, (age - 0.74) / 0.26));
+  const tip = (tipIn * tipIn * (3 - 2 * tipIn)) * (1 - tipOut * tipOut);
+  return {
+    dx: (to.cx - from.cx) * 0.4 * travel,
+    dy: -from.h * 0.52 * travel,
+    angle: dir * 1.02 * tip,
+  };
+}
 function drawFlask(i, t) {
   const rect = layout.flasks[i];
   const level = state.level;
@@ -815,6 +921,15 @@ function drawFlask(i, t) {
     ctx.moveTo(bx, by - 9); ctx.lineTo(bx, by); ctx.lineTo(bx + 16, by);
     ctx.moveTo(bx2, by - 9); ctx.lineTo(bx2, by); ctx.lineTo(bx2 - 16, by);
     ctx.stroke();
+  }
+
+  // Pour pose: the whole flask tips over its destination.
+  const pose = pourPose(i, t);
+  ctx.save();
+  if (pose) {
+    ctx.translate(rect.cx + pose.dx, rect.baseY + pose.dy);
+    ctx.rotate(pose.angle);
+    ctx.translate(-rect.cx, -rect.baseY);
   }
 
   // Liquid layers, clipped to the glass.
@@ -932,6 +1047,7 @@ function drawFlask(i, t) {
     ctx.restore();
     ctx.lineCap = 'butt';
   }
+  ctx.restore(); // pour pose
 }
 
 function drawGroupCaptions() {
@@ -1082,18 +1198,22 @@ function drawRecipeCard(t) {
 function drawPourAnims(t) {
   for (let k = pourAnims.length - 1; k >= 0; k--) {
     const anim = pourAnims[k];
-    const age = (t - anim.t0) / 520;
+    const age = (t - anim.t0) / 640;
     if (age >= 1) { pourAnims.splice(k, 1); continue; }
     const from = layout.flasks[anim.from];
     const to = layout.flasks[anim.to];
     if (!from || !to) continue;
     const ing = INGREDIENTS[anim.measure];
-    // Arc stream from source mouth to destination mouth.
-    const sx = from.cx, sy = from.y - 6;
+    // Stream falls from the tipped flask's mouth (pose-aware) into
+    // the destination mouth, only while the tip is poured.
+    const pose = pourPose(anim.from, t) || { dx: 0, dy: 0, angle: 0 };
+    const sx = from.cx + pose.dx + Math.sin(pose.angle) * from.h;
+    const sy = from.baseY + pose.dy - Math.cos(pose.angle) * from.h - 4;
     const dx = to.cx, dy = to.y - 2;
-    const mx = (sx + dx) / 2, my = Math.min(sy, dy) - 74;
-    const head = Math.min(1, age * 1.5);
-    const tail = Math.max(0, age * 1.5 - 0.55);
+    const mx = (sx + dx) / 2, my = Math.min(sy, dy) - 30;
+    const streamAge = Math.max(0, Math.min(1, (age - 0.3) / 0.45));
+    const head = Math.min(1, streamAge * 1.6);
+    const tail = Math.max(0, streamAge * 1.6 - 0.6);
     ctx.strokeStyle = ing.colour;
     ctx.lineCap = 'round';
     for (let s = 0; s < 14; s++) {
@@ -1111,7 +1231,7 @@ function drawPourAnims(t) {
     ctx.globalAlpha = 1;
     ctx.lineCap = 'butt';
     // Droplets at the landing point.
-    if (age > 0.4 && Math.random() < 0.7) {
+    if (age > 0.42 && age < 0.85 && Math.random() < 0.7) {
       particles.push({
         x: dx + (Math.random() - 0.5) * 16, y: dy + 8,
         vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 70,
@@ -1121,6 +1241,19 @@ function drawPourAnims(t) {
   }
 }
 
+function drawDenialRings(t) {
+  for (const [i, t0] of denialRings) {
+    const age = (t - t0) / 480;
+    if (age >= 1) { denialRings.delete(i); continue; }
+    const rect = layout.flasks[i];
+    if (!rect) continue;
+    ctx.strokeStyle = `rgba(224,138,95,${0.85 * (1 - age)})`;
+    ctx.lineWidth = 3 - age * 1.6;
+    ctx.beginPath();
+    ctx.ellipse(rect.cx, rect.baseY + 7, rect.w * (0.52 + age * 0.3), 10 + age * 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
 function drawBellFlourish(t) {
   const age = t - bellFlourishAt;
   if (age >= 900 || !settings.flash) return;
@@ -1193,6 +1326,7 @@ function frame() {
     drawRecipeCard(t);
     drawCat(t, true);
     drawBellFlourish(t);
+    drawDenialRings(t);
     drawPourAnims(t);
   } else {
     drawMenuFlasks(t);
@@ -1351,6 +1485,7 @@ window.__tincture = {
       settings: { ...settings },
       muted: save.muted,
       fps,
+      juice: { pouring: pourAnims.length > 0, pours: pourAnims.length },
     };
   },
   act(action) { return act(action); },

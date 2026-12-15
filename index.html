@@ -17,8 +17,15 @@
     <div id="hud-match">Recipes matched 0/3</div>
   </div>
   <div class="hud-center">
-    <div id="hud-moves">Moves left 11</div>
-    <div id="hud-moves-bar"><div id="hud-moves-fill"></div></div>
+    <div id="hud-candle" aria-hidden="true" title="The moves candle — wax left is moves left; the brass tick is par">
+      <div id="hud-flame"></div>
+      <div id="hud-wax"><div id="hud-par-tick"></div></div>
+      <div id="hud-candle-dish"></div>
+    </div>
+    <div class="hud-moves-col">
+      <div id="hud-moves">Moves left 11 · par 8</div>
+      <div id="hud-moves-bar"><div id="hud-moves-fill"></div></div>
+    </div>
   </div>
   <div class="hud-right">
     <div id="hud-score">Score 0</div>
@@ -55,7 +62,7 @@
       <button id="btn-settings" type="button">Settings</button>
     </div>
     <p id="menu-takings" class="note"></p>
-    <p class="note menu-version">v0.2.0 · twelve orders on tonight’s shelf</p>
+    <p class="note menu-version">v0.3.0 · the shop breathes — tipped flasks, a burning candle</p>
   </div>
 </div>
 
@@ -73,7 +80,7 @@
     <p>Tap a <strong>flask</strong> to lift it (or keys <strong>1–7</strong>, or arrows + <strong>Enter</strong>), then tap another flask to <strong>pour one measure</strong>. Only the <strong>top measure</strong> of a stack ever pours, and it lands on top of the flask you pour into. Tap the lifted flask again to set it down — lifting is free, pouring costs a move.</p>
     <p>Fill every <strong>order flask</strong> (left, on the counter) to match its <strong>recipe card</strong> exactly, layer for layer from the bottom up. The card stamps a flask ✓ when it matches — which pours to make, and in what order, is the apothecary’s craft. The <strong>spare flask</strong> is for parking a measure that stands in your way.</p>
     <p>When every recipe matches, <strong>ring the shop bell</strong> (<strong>Space</strong>) to serve the customer — the bell costs a move too, and ringing it early is spent and told to you plainly. Pouring from an empty flask or into a full one is refused by name and costs nothing. Run out of moves and the customer leaves; <strong>R</strong> restages the shelf instantly.</p>
-    <p>Score rewards matched recipes, serving, and moves to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish. Three sealed pages wait in the recipe book — <strong>reactions</strong>, <strong>patience &amp; tips</strong>, and <strong>volatility</strong> — their chips are marked “?” until the shop is ready for them.</p>
+    <p>The <strong>moves candle</strong> in the top strip burns down as you pour — the brass tick on its wax is par, and par is named beside the moves left. Score rewards matched recipes, serving, and moves to spare; best score and rank are saved per order: <strong>S</strong> at par · <strong>A</strong> one over · <strong>B</strong> any other finish. Three sealed pages wait in the recipe book — <strong>reactions</strong>, <strong>patience &amp; tips</strong>, and <strong>volatility</strong> — their chips are marked “?” until the shop is ready for them.</p>
     <p>Keyboard: 1–7 lift/pour, arrows + Enter, Space rings the bell, R restages, P pauses, M mutes. Touch: tap flasks and the bell.</p>
     <button id="btn-howto-back" type="button">Back</button>
   </div>
