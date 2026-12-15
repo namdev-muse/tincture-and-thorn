@@ -1,5 +1,21 @@
 # Devlog — Tincture & Thorn
 
+## v0.3.0 — The shop breathes (M3 feel & juice, 2026-12-15)
+
+Feel pass. The pour is now a physical act: the source flask lifts,
+travels and tips over its destination while the stream falls from its
+mouth, then settles back onto the counter. Each ingredient pours in
+its own voice (emberroot crackles, frostmint rings and rises, plum is
+low and round, honey slow and reluctant). Ringing the bell swings the
+brass button, flares the shop candle and startles the cat — one amber
+eye opens. Refusals ring the flask in ember-orange as it wiggles. The
+moves-left readout became a burning candle in the HUD: wax height is
+moves left, the brass tick is par, the flame sputters under four moves
+— and par is finally named beside the moves left during play (the M2
+playtest blemish). A harmony voice wakes in the music as recipes
+match; pouring a matched flask apart steps the chime back down and
+says so in the toast.
+
 ## v0.2.0 — Twelve orders, three acts (M2 level craft, 2026-12-15)
 
 The order book fills in. Twelve orders across three acts — *Act I ·
