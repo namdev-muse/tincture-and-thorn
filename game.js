@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.5.0 — candlelit apothecary pouring puzzle.
+// Tincture & Thorn v1.0.0 — candlelit apothecary pouring puzzle.
 // Vanilla Canvas 2D, no build step. The sim lives in physics.js
 // (pure, solver-certified); this file owns the shop: the dusk-lit
 // shelf, authored glass flasks, pour arcs, the brass bell, Web

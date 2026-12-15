@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.5.0 — pure deterministic apothecary sim.
+// Tincture & Thorn v1.0.0 — pure deterministic apothecary sim.
 // No DOM, no canvas, no Math.random: flasks of stacked measures,
 // pours, the shop bell, move budgets, scoring and an exact solver live here so smoke/bot tests can certify every order
 // without a browser.
@@ -28,7 +28,7 @@
 //       can clear a volatile top but costs the moves patience
 //       prices, and volatility prices slow, careful routes.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 // Ingredients: colour is never the only cue — each carries a glyph
 // stamped on its measure and its recipe-card row.

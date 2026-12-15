@@ -83,6 +83,17 @@ half again as tall, and the rank on the served card lands like an ink
 stamp. No rules changed: every par, budget and bot gate is as v0.4.0
 certified it.
 
+## The shop opens its doors (v1.0.0)
+
+Release build. Twelve orders in three acts, pars 8–16, every par
+solver-certified and every order proof against random, greedy,
+same-pour, bell-spam and no-input bots. Reactions, patience & tips
+and volatility price the same route against each other from orders
+5, 7 and 9. The candlelit shop — thorn vine, dusk window, jar
+shelves, sleeping cat — is the menu, live behind the sign. No rules
+changed from the playtested v0.5.0 build; this is the same shop,
+open for the evening.
+
 ## Built with
 
 Vanilla Canvas 2D, no build step, no dependencies at runtime. The sim
