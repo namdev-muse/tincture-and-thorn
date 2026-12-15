@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.5.0 — headless render check: showpiece menu
+// Tincture & Thorn v1.0.0 — headless render check: showpiece menu
 // over the live apothecary, order book / how-to / settings screens,
 // a full solver playthrough of order 1 through public inputs at
 // par, named denials with visible toast, keyboard play, canvas
@@ -17,7 +17,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apothecary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.5.0', inf.version === '0.5.0');
+  check('version is 1.0.0', inf.version === '1.0.0');
   const menuText = await page.locator('#menu').innerText();
   check('menu title is TINCTURE & THORN', /TINCTURE/.test(menuText) && /THORN/.test(menuText));
   check('primary action is Open the shop',
@@ -306,8 +306,8 @@ try {
     check('hover clears off the shelf',
       (await page.evaluate(() => window.__tincture.info())).hover === -1);
     await m5.goto('?unlock=1');
-    check('menu sign shows v0.5.0',
-      await page.evaluate(() => document.querySelector('.menu-version').textContent.includes('v0.5.0')));
+    check('menu sign shows v1.0.0',
+      await page.evaluate(() => document.querySelector('.menu-version').textContent.includes('v1.0.0')));
     await page.click('#btn-orders');
     await page.waitForTimeout(450);
     const book = await page.evaluate(() => {

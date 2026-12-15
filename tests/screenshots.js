@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.5.0 — screenshot sweep for eye inspection:
+// Tincture & Thorn v1.0.0 — screenshot sweep for eye inspection:
 // menu + active play at 1280x720 / 2560x1080 / 1080x2340, order
 // book, order 2/3 play, a pour motion sequence (anticipation →
 // stream → settled), complete and fail states.
