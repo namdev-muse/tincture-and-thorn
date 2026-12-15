@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.4.0 — candlelit apothecary pouring puzzle.
+// Tincture & Thorn v0.5.0 — candlelit apothecary pouring puzzle.
 // Vanilla Canvas 2D, no build step. The sim lives in physics.js
 // (pure, solver-certified); this file owns the shop: the dusk-lit
 // shelf, authored glass flasks, pour arcs, the brass bell, Web
@@ -51,6 +51,7 @@ let levelIndex = 0;
 let state = null;
 let selected = -1;      // lifted flask index, -1 = none
 let cursor = 0;         // keyboard cursor flask
+let hover = -1;         // pointer-hover flask (glow + cursor)
 let feedback = { text: '', kind: '', at: 0 };
 let toastTimer = 0;
 let trauma = 0;
@@ -255,7 +256,7 @@ function refreshOrders() {
   LEVELS.forEach((level, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'order-card';
+    btn.className = 'order-card act-' + (level.act.includes('III') ? '3' : level.act.includes('II') ? '2' : '1');
     const locked = i + 1 > effectiveUnlocked();
     const best = save.best[level.id];
     if (locked) {
@@ -338,10 +339,10 @@ function updateHud() {
   $('hud-moves-fill').style.width = `${Math.max(0, (left / level.budget) * 100)}%`;
   // The moves candle: wax height is moves left, brass tick is par
   // (the wax that would remain on a par finish), flame sputters low.
-  const waxH = 8 + Math.max(0, left / level.budget) * 26;
+  const waxH = 10 + Math.max(0, left / level.budget) * 36;
   $('hud-wax').style.height = `${waxH}px`;
-  $('hud-flame').style.bottom = `${4 + waxH}px`;
-  $('hud-par-tick').style.bottom = `${Math.max(0, (level.budget - level.par) / level.budget) * 26}px`;
+  $('hud-flame').style.bottom = `${6 + waxH}px`;
+  $('hud-par-tick').style.bottom = `${Math.max(0, (level.budget - level.par) / level.budget) * 36}px`;
   $('hud-candle').classList.toggle('low', left <= 3 && state.status === 'playing');
   $('hud-candle').classList.toggle('out', left <= 0 || state.status !== 'playing');
   setMusicLift(matchedCount(state), orderCount(level));
@@ -659,28 +660,114 @@ function drawShop(t) {
   wall.addColorStop(1, '#12241d');
   ctx.fillStyle = wall;
   ctx.fillRect(0, 0, w, h);
-  // Plaster speckle + wainscot line.
+  // Candlelight pools breathing on the plaster (warm right, cool
+  // dusk spill from the window on the left).
+  const pool = ctx.createRadialGradient(w * 0.66, h * 0.62, 40, w * 0.66, h * 0.62, w * 0.46);
+  pool.addColorStop(0, 'rgba(238,194,122,0.16)');
+  pool.addColorStop(1, 'rgba(238,194,122,0)');
+  ctx.fillStyle = pool; ctx.fillRect(0, 0, w, h);
+  const dusk = ctx.createRadialGradient(w * 0.13, h * 0.34, 30, w * 0.13, h * 0.34, w * 0.3);
+  dusk.addColorStop(0, 'rgba(150,110,140,0.15)');
+  dusk.addColorStop(1, 'rgba(150,110,140,0)');
+  ctx.fillStyle = dusk; ctx.fillRect(0, 0, w, h);
+  // Plaster: speckle, soft patches and hairline cracks.
   ctx.fillStyle = 'rgba(236,220,184,0.05)';
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 260; i++) {
     ctx.fillRect(seeded(i) * w, seeded(i + 500) * h * 0.8, 2.2, 2.2);
+  }
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = i % 2 ? 'rgba(236,220,184,0.035)' : 'rgba(0,0,0,0.07)';
+    ctx.beginPath();
+    ctx.ellipse(seeded(i + 700) * w, seeded(i + 760) * h * 0.72,
+      40 + seeded(i + 720) * 90, 22 + seeded(i + 740) * 46, seeded(i) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1.1;
+  for (let i = 0; i < 5; i++) {
+    let cx0 = seeded(i + 810) * w, cy0 = layout.hudH + seeded(i + 830) * h * 0.3;
+    ctx.beginPath(); ctx.moveTo(cx0, cy0);
+    for (let k = 0; k < 4; k++) { cx0 += (seeded(i * 9 + k) - 0.5) * 26; cy0 += 16 + seeded(k + i) * 14; ctx.lineTo(cx0, cy0); }
+    ctx.stroke();
   }
   const wainsY = layout.shelfY + 66;
   ctx.fillStyle = '#2e2013';
   ctx.fillRect(0, wainsY, w, h - wainsY);
   ctx.fillStyle = 'rgba(176,138,62,0.5)';
   ctx.fillRect(0, wainsY, w, 3);
-  for (let x = 30; x < w; x += 92) {
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, wainsY + 16, 66, Math.max(20, h - wainsY - 34));
+  // Counter drawers under the shelf: bevelled fronts, brass pulls,
+  // a label card on each — the shop's storage, not empty panelling.
+  for (let x = 26; x < w - 60; x += 118) {
+    const dw = 96, dy = wainsY + 13, dh = Math.max(24, h - wainsY - 30);
+    const dg = ctx.createLinearGradient(0, dy, 0, dy + dh);
+    dg.addColorStop(0, '#45301d'); dg.addColorStop(1, '#2a1c0f');
+    ctx.fillStyle = dg; rr(x, dy, dw, dh, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(217,180,95,0.28)'; ctx.lineWidth = 1.4;
+    rr(x + 5, dy + 5, dw - 10, dh - 10, 3); ctx.stroke();
+    ctx.fillStyle = 'rgba(236,220,184,0.75)';
+    rr(x + dw / 2 - 17, dy + 9, 34, 11, 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(43,32,21,0.6)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + dw / 2 - 11, dy + 14.5); ctx.lineTo(x + dw / 2 + 11, dy + 14.5);
+    ctx.stroke();
+    const pull = ctx.createRadialGradient(x + dw / 2 - 2, dy + dh - 13, 1, x + dw / 2, dy + dh - 11, 8);
+    pull.addColorStop(0, '#f0d488'); pull.addColorStop(1, '#7d5f27');
+    ctx.fillStyle = pull;
+    ctx.beginPath(); ctx.arc(x + dw / 2, dy + dh - 11, 5.5, 0, Math.PI * 2); ctx.fill();
   }
 
   drawWindow(t);
   drawBackShelves(t);
   if (layout.portrait) drawHerbChart(34, layout.hudH + 272, layout.w * 0.44, 302);
-  else if (layout.w / layout.h > 2.05) drawHerbChart(layout.w * 0.315, layout.h * 0.42, 360, 302);
+  else if (layout.w / layout.h > 2.05) drawHerbChart(layout.w * 0.315, layout.h * 0.375, 360, 302);
   drawHerbs(t);
   drawCandle(t);
+  drawThornVine(t);
+}
+
+// The thorn the shop is named for: a vine creeping in from the top
+// corner, thorns, leaves and rose hips, swaying almost imperceptibly.
+function drawThornVine(t) {
+  const { w, portrait } = layout;
+  if (portrait) return;
+  const sway = Math.sin(t / 2400) * 3;
+  ctx.save();
+  ctx.strokeStyle = '#2e4426'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w + 6, layout.hudH - 6);
+  ctx.bezierCurveTo(w * 0.94, layout.hudH + 66, w * 0.985 + sway, layout.hudH + 150, w * 0.955 + sway, layout.hudH + 238);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.972, layout.hudH + 96);
+  ctx.quadraticCurveTo(w * 0.925 + sway, layout.hudH + 128, w * 0.918 + sway, layout.hudH + 176);
+  ctx.stroke();
+  for (let i = 0; i < 11; i++) {
+    const u = i / 10;
+    const vx = w * (0.995 - 0.045 * u) + sway * u + Math.sin(u * 9) * 7;
+    const vy = layout.hudH + 14 + u * 224;
+    // Thorn.
+    ctx.fillStyle = '#c9b083';
+    ctx.beginPath();
+    ctx.moveTo(vx, vy); ctx.lineTo(vx - 13, vy + 5); ctx.lineTo(vx - 2, vy + 9);
+    ctx.closePath(); ctx.fill();
+    // Leaf pair.
+    for (const dir of [-1, 1]) {
+      ctx.fillStyle = dir < 0 ? '#3f6b4a' : '#4d7a52';
+      ctx.beginPath();
+      ctx.ellipse(vx + dir * 13, vy + 14, 13, 6, dir * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,40,24,0.6)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(vx + dir * 3, vy + 10); ctx.lineTo(vx + dir * 23, vy + 19); ctx.stroke();
+    }
+    if (i % 3 === 1) { // rose hip
+      ctx.fillStyle = '#b8452e';
+      ctx.beginPath(); ctx.ellipse(vx - 8, vy + 26, 5.5, 7.5, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,190,0.75)';
+      ctx.beginPath(); ctx.arc(vx - 10, vy + 23, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.lineCap = 'butt';
 }
 
 function drawWindow(t) {
@@ -732,6 +819,19 @@ function drawWindow(t) {
   }
   ctx.lineTo(x + ww, y + wh);
   ctx.closePath(); ctx.fill();
+  // Chimneys with curling smoke against the dusk.
+  ctx.fillStyle = '#1c1a2e';
+  for (const fx of [0.18, 0.55, 0.86]) {
+    const chx = x + ww * fx, chy = y + wh * (0.72 + seeded(fx * 100) * 0.06);
+    ctx.fillRect(chx, chy, 11, wh * 0.16);
+    ctx.fillRect(chx - 2, chy - 4, 15, 5);
+    ctx.strokeStyle = 'rgba(220,210,225,0.4)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(chx + 5, chy - 8);
+    ctx.bezierCurveTo(chx + 14 + Math.sin(t / 900 + fx * 9) * 4, chy - 30,
+      chx - 4, chy - 48, chx + 8 + Math.sin(t / 700 + fx * 5) * 5, chy - 70);
+    ctx.stroke(); ctx.lineCap = 'butt';
+  }
   // Lit windows in the rooftops.
   ctx.fillStyle = 'rgba(238,194,122,0.9)';
   for (let i = 0; i < 9; i++) {
@@ -743,6 +843,44 @@ function drawWindow(t) {
   ctx.beginPath();
   ctx.moveTo(x + ww / 2, y); ctx.lineTo(x + ww / 2, y + wh);
   ctx.moveTo(x, y + wh / 2); ctx.lineTo(x + ww, y + wh / 2);
+  ctx.stroke();
+  // Plum curtains, tied back, with fold shading.
+  for (const side of [0, 1]) {
+    const cx0 = side ? x + ww : x;
+    const dir = side ? -1 : 1;
+    const cg = ctx.createLinearGradient(cx0, 0, cx0 + dir * ww * 0.2, 0);
+    cg.addColorStop(0, '#4a2239'); cg.addColorStop(0.6, '#6e3555'); cg.addColorStop(1, '#532842');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(cx0, y - 4);
+    ctx.lineTo(cx0 + dir * ww * 0.19, y - 4);
+    ctx.bezierCurveTo(cx0 + dir * ww * 0.1, y + wh * 0.34, cx0 + dir * ww * 0.055, y + wh * 0.52, cx0 + dir * ww * 0.075, y + wh * 0.66);
+    ctx.bezierCurveTo(cx0 + dir * ww * 0.14, y + wh * 0.82, cx0 + dir * ww * 0.17, y + wh * 0.94, cx0 + dir * ww * 0.2, y + wh + 4);
+    ctx.lineTo(cx0, y + wh + 4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 2;
+    for (let f = 1; f <= 3; f++) {
+      ctx.beginPath();
+      ctx.moveTo(cx0 + dir * ww * 0.045 * f, y + 6);
+      ctx.quadraticCurveTo(cx0 + dir * ww * 0.03 * f, y + wh * 0.5, cx0 + dir * ww * 0.055 * f, y + wh - 6);
+      ctx.stroke();
+    }
+    // Brass tie-back.
+    ctx.fillStyle = '#b08a3e';
+    ctx.beginPath(); ctx.arc(cx0 + dir * ww * 0.075, y + wh * 0.66, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Valance swag across the top.
+  ctx.fillStyle = '#5a2c47';
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y - 6); ctx.lineTo(x + ww + 4, y - 6); ctx.lineTo(x + ww + 4, y + wh * 0.05);
+  ctx.quadraticCurveTo(x + ww * 0.75, y + wh * 0.13, x + ww * 0.5, y + wh * 0.055);
+  ctx.quadraticCurveTo(x + ww * 0.25, y + wh * 0.13, x - 4, y + wh * 0.05);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(217,180,95,0.65)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y + wh * 0.05);
+  ctx.quadraticCurveTo(x + ww * 0.25, y + wh * 0.13, x + ww * 0.5, y + wh * 0.055);
+  ctx.quadraticCurveTo(x + ww * 0.75, y + wh * 0.13, x + ww + 4, y + wh * 0.05);
   ctx.stroke();
   // Sill with a small potted thorn.
   ctx.fillStyle = '#4a3421';
@@ -772,8 +910,22 @@ function drawBackShelves(t) {
     : [layout.hudH + h * 0.07, layout.hudH + h * 0.07 + 92];
   const jarColours = ['#6e3555', '#3f7d74', '#c98a2d', '#b8452e', '#4a5d8a', '#7a4a6e'];
   rows.forEach((sy, row) => {
-    ctx.fillStyle = '#4a3421';
+    // Wall shadow, board with a lit top edge, iron brackets.
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(x0 + 4, sy + 56, shelfW, 12);
+    const bg = ctx.createLinearGradient(0, sy + 44, 0, sy + 54);
+    bg.addColorStop(0, '#6e4f33'); bg.addColorStop(1, '#3a2a18');
+    ctx.fillStyle = bg;
     ctx.fillRect(x0, sy + 44, shelfW, 9);
+    ctx.fillStyle = 'rgba(238,194,122,0.35)';
+    ctx.fillRect(x0, sy + 44, shelfW, 2);
+    ctx.fillStyle = '#241a10';
+    for (const fx of [0.06, 0.5, 0.94]) {
+      const bx = x0 + shelfW * fx;
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, sy + 53); ctx.lineTo(bx + 4, sy + 53); ctx.lineTo(bx, sy + 72);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(x0, sy + 53, shelfW, 5);
     let x = x0 + 8;
@@ -791,6 +943,9 @@ function drawBackShelves(t) {
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#8a6238';
       ctx.fillRect(x + jw * 0.28, sy + 44 - jh - 6, jw * 0.44, 7);
+      // Glass highlight down the jar's left shoulder.
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      rr(x + 3, sy + 44 - jh + 4, 3.6, jh - 12, 2); ctx.fill();
       ctx.fillStyle = '#ecdcb8';
       ctx.fillRect(x + jw * 0.2, sy + 44 - jh * 0.52, jw * 0.6, jh * 0.3);
       ctx.strokeStyle = 'rgba(43,32,21,0.55)'; ctx.lineWidth = 1;
@@ -802,6 +957,28 @@ function drawBackShelves(t) {
       ctx.stroke();
       x += jw + 9 + seeded(i + 13) * 12;
       i++;
+      // Between jars: a leaning recipe book or the brass mortar.
+      if (i % 6 === 3 && x < x0 + shelfW - 44) {
+        if (row === 0) {
+          ctx.save();
+          ctx.translate(x + 9, sy + 44); ctx.rotate(-0.1);
+          ctx.fillStyle = '#6e3555'; ctx.fillRect(-8, -40, 16, 40);
+          ctx.fillStyle = '#ecdcb8'; ctx.fillRect(-5.5, -37, 11, 34);
+          ctx.fillStyle = '#b08a3e'; ctx.fillRect(-8, -40, 16, 4); ctx.fillRect(-8, -8, 16, 3);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#8a6238';
+          ctx.beginPath();
+          ctx.moveTo(x - 2, sy + 30); ctx.lineTo(x + 26, sy + 30);
+          ctx.quadraticCurveTo(x + 22, sy + 44, x + 12, sy + 44);
+          ctx.quadraticCurveTo(x + 2, sy + 44, x - 2, sy + 30);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#d9b45f'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x + 14, sy + 32); ctx.lineTo(x + 28, sy + 14); ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        x += 38;
+      }
     }
   });
 }
@@ -864,8 +1041,19 @@ function drawHerbs(t) {
       ctx.ellipse(bx + i * 2.4, layout.hudH + 124 + Math.abs(i) * 3, 4.5, 8, i * 0.24, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Dried berries threaded through the bundle.
+    for (let b = 0; b < 5; b++) {
+      ctx.fillStyle = b % 2 ? '#8a3a4a' : '#6e3555';
+      ctx.beginPath();
+      ctx.arc(x + sway + (seeded(hi * 20 + b) - 0.5) * 34, layout.hudH + 88 + seeded(b + hi) * 38, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#8a6238';
     ctx.fillRect(x + sway - 9, layout.hudH + 48, 18, 8);
+    ctx.strokeStyle = 'rgba(43,32,21,0.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + sway - 9, layout.hudH + 52); ctx.lineTo(x + sway + 9, layout.hudH + 52);
+    ctx.stroke();
   });
 }
 
@@ -882,6 +1070,27 @@ function drawCandle(t) {
   glow.addColorStop(1, 'rgba(238,194,122,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - 300, baseY - 374, 600, 600);
+  // Light pooled on the counter boards.
+  const poolC = ctx.createRadialGradient(x, baseY + 4, 4, x, baseY + 4, 120);
+  poolC.addColorStop(0, `rgba(238,194,122,${0.3 + flare * 0.25})`);
+  poolC.addColorStop(1, 'rgba(238,194,122,0)');
+  ctx.save();
+  ctx.translate(x, baseY + 4); ctx.scale(1, 0.24); ctx.translate(-x, -(baseY + 4));
+  ctx.fillStyle = poolC;
+  ctx.beginPath(); ctx.arc(x, baseY + 4, 120, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // A burnt-down stub in a saucer beside the tall candle.
+  ctx.fillStyle = '#8a6238';
+  ctx.beginPath(); ctx.ellipse(x + 40, baseY - 3, 17, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8d5a8';
+  rr(x + 32, baseY - 24, 16, 21, 4); ctx.fill();
+  const stubFlame = 9 + flicker * 14;
+  ctx.fillStyle = 'rgba(238,194,122,0.92)';
+  ctx.beginPath();
+  ctx.moveTo(x + 36, baseY - 24);
+  ctx.quadraticCurveTo(x + 35, baseY - 24 - stubFlame * 0.6, x + 40 + flicker * 5, baseY - 24 - stubFlame);
+  ctx.quadraticCurveTo(x + 45, baseY - 24 - stubFlame * 0.6, x + 44, baseY - 24);
+  ctx.closePath(); ctx.fill();
   // Brass holder + candle.
   ctx.fillStyle = '#8a6238';
   ctx.beginPath(); ctx.ellipse(x, baseY - 4, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -892,6 +1101,11 @@ function drawCandle(t) {
   rr(x - 11, baseY - 72, 22, 48, 5); ctx.fill();
   ctx.fillStyle = 'rgba(244,232,200,0.9)';
   ctx.beginPath(); ctx.ellipse(x - 8, baseY - 52, 3.4, 10, 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 8, baseY - 46, 2.8, 7, -0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x - 2, baseY - 66, 2.4, 5.5, 0.08, 0, Math.PI * 2); ctx.fill();
+  // Melted rim around the wick.
+  ctx.fillStyle = 'rgba(255,250,230,0.95)';
+  ctx.beginPath(); ctx.ellipse(x, baseY - 72, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
   // Flame.
   const fh = 20 + flicker * 26 + flare * 17;
   const flame = ctx.createRadialGradient(x, baseY - 82, 1, x, baseY - 82, 16);
@@ -910,10 +1124,23 @@ function drawCat(t, onCard = false) {
   const { w, portrait } = layout;
   if (portrait && !onCard) return;
   const x = onCard ? layout.card.x + layout.card.w - 84 : w * 0.8;
-  const baseY = onCard ? layout.card.y + 32 : layout.shelfY;
+  const baseY = onCard ? layout.card.y + 36 : layout.shelfY;
   if (onCard) {
     ctx.save();
     ctx.translate(x, baseY); ctx.scale(0.66, 0.66); ctx.translate(-x, -baseY);
+  }
+  if (!onCard) {
+    // Plum cushion with brass tassels under the shop cat.
+    ctx.fillStyle = '#532842';
+    ctx.beginPath(); ctx.ellipse(x, baseY - 6, 58, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6e3555';
+    ctx.beginPath(); ctx.ellipse(x, baseY - 9, 54, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(217,180,95,0.7)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(x, baseY - 8, 55, 9.5, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.fillStyle = '#b08a3e';
+    for (const dx of [-56, 56]) {
+      ctx.beginPath(); ctx.arc(x + dx, baseY - 5, 3.4, 0, Math.PI * 2); ctx.fill();
+    }
   }
   const breathe = Math.sin(t / 1400) * 1.6;
   const startleAge = (t - catStartleAt) / 1300;
@@ -930,6 +1157,11 @@ function drawCat(t, onCard = false) {
   ctx.moveTo(x - 50, baseY - 30 - headLift); ctx.lineTo(x - 46, baseY - 43 - headLift - startle * 4); ctx.lineTo(x - 38, baseY - 33 - headLift);
   ctx.moveTo(x - 34, baseY - 33 - headLift); ctx.lineTo(x - 28, baseY - 44 - headLift - startle * 4); ctx.lineTo(x - 24, baseY - 31 - headLift);
   ctx.closePath(); ctx.fill();
+  // Candle rim-light along the cat's back.
+  ctx.strokeStyle = 'rgba(238,194,122,0.5)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(x, baseY - 15 - breathe * 0.3, 45, 16.5 + breathe * 0.4, 0, Math.PI * 1.12, Math.PI * 1.72);
+  ctx.stroke(); ctx.lineCap = 'butt';
   // Tail tip flicking in its sleep.
   const flick = Math.sin(t / (900 - startle * 620)) * (5 + startle * 9);
   ctx.strokeStyle = '#17130f'; ctx.lineWidth = 7; ctx.lineCap = 'round';
@@ -1019,7 +1251,8 @@ function drawFlask(i, t) {
   const wiggleT = wiggles.get(i);
   const wiggle = wiggleT && t - wiggleT < 420
     ? Math.sin((t - wiggleT) / 34) * 5 * (1 - (t - wiggleT) / 420) : 0;
-  const lift = isSelected ? 26 + Math.sin(t / 320) * 3 : 0;
+  const lift = isSelected ? 26 + Math.sin(t / 320) * 3
+    : (hover === i && screen === 'playing' ? 5 : 0);
   const cx = rect.cx + wiggle;
   const baseY = rect.baseY - lift;
   const { w, h } = rect;
@@ -1032,6 +1265,9 @@ function drawFlask(i, t) {
   if (isSelected) {
     ctx.strokeStyle = 'rgba(217,180,95,0.9)'; ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.ellipse(rect.cx, rect.baseY + 7, w * 0.58, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  } else if (hover === i && screen === 'playing') {
+    ctx.strokeStyle = 'rgba(217,180,95,0.55)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(rect.cx, rect.baseY + 7, w * 0.55, 10.5, 0, 0, Math.PI * 2); ctx.stroke();
   } else if (cursor === i && screen === 'playing') {
     ctx.strokeStyle = 'rgba(236,220,184,0.55)'; ctx.lineWidth = 2.2;
     const bx = rect.cx - w * 0.56, bx2 = rect.cx + w * 0.56, by = rect.baseY + 13;
@@ -1083,7 +1319,48 @@ function drawFlask(i, t) {
       const by = ly + layerH - 4 - rise * (layerH - 8);
       ctx.beginPath(); ctx.arc(bx, by, 1.6 + b * 0.7, 0, Math.PI * 2); ctx.fill();
     }
+    // Per-ingredient texture: ember sparks, frost crystals, plum
+    // sheen, honey drips, jam seeds — roles readable in a still.
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx - w / 2, ly, w, layerH); ctx.clip();
+    for (let b = 0; b < 7; b++) {
+      const tx = cx + (seeded(i * 57 + li * 19 + b * 3) - 0.5) * w * 0.8;
+      const ty = ly + 5 + seeded(i * 31 + li * 7 + b * 11) * (layerH - 10);
+      if (key === 'ember') {
+        ctx.fillStyle = `rgba(255,196,110,${0.55 + 0.4 * Math.sin(t / 260 + b * 2.1 + i)})`;
+        ctx.beginPath(); ctx.arc(tx, ty, 1.7, 0, Math.PI * 2); ctx.fill();
+      } else if (key === 'frost') {
+        ctx.strokeStyle = 'rgba(230,250,246,0.75)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx - 3.4, ty); ctx.lineTo(tx + 3.4, ty);
+        ctx.moveTo(tx, ty - 3.4); ctx.lineTo(tx, ty + 3.4);
+        ctx.moveTo(tx - 2.4, ty - 2.4); ctx.lineTo(tx + 2.4, ty + 2.4);
+        ctx.stroke();
+      } else if (key === 'plum') {
+        ctx.fillStyle = 'rgba(230,190,215,0.35)';
+        ctx.beginPath(); ctx.ellipse(tx, ty, 5.5, 2.6, -0.5, 0, Math.PI * 2); ctx.fill();
+      } else if (key === 'honey') {
+        ctx.fillStyle = 'rgba(255,226,150,0.4)';
+        rr(tx - 1.6, ly + 2, 3.2, layerH * (0.4 + seeded(b + li) * 0.45), 1.6); ctx.fill();
+      } else if (key === 'jam') {
+        ctx.fillStyle = 'rgba(60,18,28,0.55)';
+        ctx.beginPath(); ctx.ellipse(tx, ty, 2.1, 3.1, 0.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+    // Meniscus light on the top measure only.
+    if (li === stack.length - 1) {
+      ctx.strokeStyle = 'rgba(255,250,230,0.65)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.4, ly + wave + 1);
+      ctx.quadraticCurveTo(cx, ly - wave * 1.6 + 1, cx + w * 0.4, ly + wave + 1);
+      ctx.stroke();
+    }
     // Glyph stamped on the measure — never colour alone.
+    ctx.fillStyle = 'rgba(20,12,6,0.45)';
+    ctx.font = `700 ${Math.max(13, layerH * 0.52)}px Georgia, serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ing.glyph, cx + 1.4, ly + layerH / 2 + 2.4);
     ctx.fillStyle = 'rgba(244,232,200,0.92)';
     ctx.font = `700 ${Math.max(13, layerH * 0.52)}px Georgia, serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1104,6 +1381,27 @@ function drawFlask(i, t) {
   ctx.strokeStyle = isSelected ? '#d9b45f' : 'rgba(220,235,225,0.75)';
   ctx.lineWidth = isSelected ? 3.2 : 2.4;
   ctx.stroke();
+  // Etched measure ticks up the right of the body (capacity marks).
+  ctx.strokeStyle = 'rgba(236,220,184,0.5)'; ctx.lineWidth = 1.6;
+  for (let k = 1; k <= def.capacity; k++) {
+    const ty = baseY - 4 - k * layerH;
+    ctx.beginPath();
+    ctx.moveTo(cx + w * 0.34, ty); ctx.lineTo(cx + w * (k % 2 ? 0.44 : 0.47), ty);
+    ctx.stroke();
+  }
+  // Thick glass base (punt) catching the counter light.
+  ctx.fillStyle = 'rgba(220,235,225,0.22)';
+  ctx.beginPath(); ctx.ellipse(cx, baseY - 5, w * 0.4, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  // Neck rings + dark mouth opening.
+  ctx.strokeStyle = 'rgba(220,235,225,0.55)'; ctx.lineWidth = 2;
+  for (const fy of [0.955, 0.925]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.175, baseY - h * fy);
+    ctx.lineTo(cx + w * 0.175, baseY - h * fy);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(10,18,14,0.75)';
+  ctx.beginPath(); ctx.ellipse(cx, baseY - h - 1, w * 0.155, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(220,235,225,0.35)';
   rr(cx - w * 0.21, baseY - h - 5, w * 0.42, 9, 4); ctx.fill();
   ctx.strokeStyle = 'rgba(220,235,225,0.8)'; ctx.lineWidth = 1.6;
@@ -1116,6 +1414,12 @@ function drawFlask(i, t) {
     rr(cx - w * 0.15, baseY - h - 17, w * 0.3, 15, 4); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.fillRect(cx - w * 0.15, baseY - h - 8, w * 0.3, 2.4);
+    ctx.fillStyle = 'rgba(60,38,18,0.6)';
+    for (let g = 0; g < 5; g++) {
+      ctx.fillRect(cx - w * 0.13 + seeded(i * 13 + g) * w * 0.24, baseY - h - 15 + seeded(g + i) * 11, 3.4, 1.8);
+    }
+    ctx.fillStyle = 'rgba(244,232,200,0.5)';
+    ctx.fillRect(cx - w * 0.15, baseY - h - 17, w * 0.3, 2.6);
   }
   if (state.sealed && state.sealed[i]) {
     const wax = ctx.createRadialGradient(cx - 4, baseY - h - 14, 2, cx, baseY - h - 8, w * 0.24);
@@ -1142,47 +1446,37 @@ function drawFlask(i, t) {
     const pulse = urgent && settings.flash ? 0.65 + 0.35 * Math.sin(t / 130) : 1;
     for (let k = 0; k < limit; k++) {
       const px = cx + (k - (limit - 1) / 2) * 17;
-      const py = baseY - h - 34;
+      const py = baseY - h - 42;
       ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2);
-      ctx.fillStyle = k < exposure
-        ? `rgba(224,90,50,${pulse})` : 'rgba(236,220,184,0.28)';
+      ctx.fillStyle = k < limit - exposure
+        ? `rgba(224,90,50,${pulse})` : 'rgba(236,220,184,0.22)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(43,32,21,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
     }
     ctx.fillStyle = urgent ? `rgba(255,150,90,${pulse})` : 'rgba(236,220,184,0.92)';
     ctx.font = 'italic 700 12.5px Georgia, serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(urgent ? 'emberroot spoils next move!' : 'emberroot exposed',
-      cx, baseY - h - 52);
+    ctx.fillText(urgent ? 'emberroot spoils next move!'
+      : `emberroot spoils in ${limit - exposure} moves`,
+      cx, baseY - h - 60);
   }
 
-  // Parchment label with twine: number + name.
-  const labelW = Math.min(w * 1.06, 104);
-  const labelY = baseY + 20;
-  ctx.strokeStyle = 'rgba(201,176,131,0.8)'; ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(cx - 6, baseY - h * 0.66);
-  ctx.quadraticCurveTo(cx - labelW * 0.3, labelY - 8, cx - labelW * 0.32, labelY + 2);
-  ctx.moveTo(cx + 6, baseY - h * 0.66);
-  ctx.quadraticCurveTo(cx + labelW * 0.3, labelY - 8, cx + labelW * 0.32, labelY + 2);
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(cx, labelY + 15);
-  ctx.rotate(Math.sin(i * 2.4) * 0.03);
-  const lg = ctx.createLinearGradient(0, -15, 0, 15);
-  lg.addColorStop(0, '#f0e0ba'); lg.addColorStop(1, '#d9c08e');
-  ctx.fillStyle = lg;
-  rr(-labelW / 2, -15, labelW, 30, 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(107,84,58,0.7)'; ctx.lineWidth = 1.2;
-  rr(-labelW / 2, -15, labelW, 30, 3); ctx.stroke();
-  ctx.fillStyle = '#2b2015';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '700 14px Georgia, serif';
-  ctx.fillText(String(i + 1), -labelW / 2 + 13, 1);
-  ctx.font = 'italic 12.5px Georgia, serif';
-  const label = def.kind === 'spare' ? 'Spare' : def.name;
-  ctx.fillText(label, 7, 1, labelW - 30);
-  ctx.restore();
+  // Lifted flask: a chip naming the top measure that will pour
+  // (state, not an oracle — what IS on top, never where it goes).
+  if (isSelected && stack.length && screen === 'playing') {
+    const ing = INGREDIENTS[stack[stack.length - 1]];
+    const chipX = cx + w * 0.47;
+    const chipY = baseY - h * 0.87 + Math.sin(t / 320) * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(chipX, chipY + 3, 17, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ing.colour;
+    ctx.beginPath(); ctx.arc(chipX, chipY, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d9b45f'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = '#f4e8c8';
+    ctx.font = '700 16px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ing.glyph, chipX, chipY + 0.5);
+  }
 
   // ✓ stamp pop on match.
   const stampT = stamps.get(i);
@@ -1204,6 +1498,42 @@ function drawFlask(i, t) {
     ctx.lineCap = 'butt';
   }
   ctx.restore(); // pour pose
+  // Counter plaque: a parchment name card in a walnut stand with
+  // brass feet, sitting on the counter in front of the flask.
+  const labelW = Math.min(w * 1.06, 104);
+  const labelY = rect.baseY + 20;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(rect.cx, labelY + 33, labelW * 0.52, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(rect.cx, labelY + 15);
+  ctx.rotate(Math.sin(i * 2.4) * 0.02);
+  // Walnut stand + brass feet.
+  ctx.fillStyle = '#3a2a18';
+  rr(-labelW / 2 - 3, -18, labelW + 6, 36, 4); ctx.fill();
+  ctx.fillStyle = '#b08a3e';
+  ctx.fillRect(-labelW / 2 + 4, 16, 12, 4);
+  ctx.fillRect(labelW / 2 - 16, 16, 12, 4);
+  const lg = ctx.createLinearGradient(0, -15, 0, 15);
+  lg.addColorStop(0, '#f0e0ba'); lg.addColorStop(1, '#d9c08e');
+  ctx.fillStyle = lg;
+  rr(-labelW / 2, -15, labelW, 30, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(107,84,58,0.7)'; ctx.lineWidth = 1.2;
+  rr(-labelW / 2, -15, labelW, 30, 3); ctx.stroke();
+  // Brass number rivet.
+  const rivet = ctx.createRadialGradient(-labelW / 2 + 11, -2, 1, -labelW / 2 + 13, 0, 10);
+  rivet.addColorStop(0, '#f0d488'); rivet.addColorStop(1, '#8a6238');
+  ctx.fillStyle = rivet;
+  ctx.beginPath(); ctx.arc(-labelW / 2 + 13, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2e1f08';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 13px Georgia, serif';
+  ctx.fillText(String(i + 1), -labelW / 2 + 13, 0.5);
+  ctx.fillStyle = '#2b2015';
+  ctx.font = 'italic 12.5px Georgia, serif';
+  const label = def.kind === 'spare' ? 'Spare' : def.name;
+  ctx.fillText(label, 8, 1, labelW - 32);
+  ctx.restore();
+
 }
 
 function drawGroupCaptions() {
@@ -1220,8 +1550,20 @@ function drawGroupCaptions() {
     if (!a || !b) continue;
     const cx = (a.cx + b.cx) / 2;
     const y = a.y - 34;
-    ctx.fillStyle = 'rgba(236,220,184,0.75)';
-    ctx.fillText(g.label.split('').join(' '), cx, y);
+    const spaced = g.label.split('').join(' ');
+    const pw = ctx.measureText(spaced).width + 30;
+    const pg2 = ctx.createLinearGradient(0, y - 12, 0, y + 12);
+    pg2.addColorStop(0, 'rgba(74,52,33,0.92)'); pg2.addColorStop(1, 'rgba(46,32,19,0.92)');
+    ctx.fillStyle = pg2;
+    rr(cx - pw / 2, y - 12, pw, 24, 5); ctx.fill();
+    ctx.strokeStyle = 'rgba(176,138,62,0.75)'; ctx.lineWidth = 1.4;
+    rr(cx - pw / 2, y - 12, pw, 24, 5); ctx.stroke();
+    ctx.fillStyle = '#d9b45f';
+    for (const dx of [-pw / 2 + 8, pw / 2 - 8]) {
+      ctx.beginPath(); ctx.arc(cx + dx, y, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(244,232,200,0.92)';
+    ctx.fillText(spaced, cx, y + 0.5);
     ctx.strokeStyle = 'rgba(176,138,62,0.55)'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(a.cx - a.w * 0.4, y + 13);
@@ -1249,6 +1591,36 @@ function drawRecipeCard(t) {
   rr(card.x, card.y, card.w, card.h, 6); ctx.stroke();
   ctx.strokeStyle = 'rgba(176,138,62,0.45)'; ctx.lineWidth = 1.2;
   rr(card.x + 7, card.y + 7, card.w - 14, card.h - 14, 4); ctx.stroke();
+  // Parchment fibres + age stains.
+  ctx.strokeStyle = 'rgba(150,118,74,0.16)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 46; i++) {
+    const fx = card.x + 12 + seeded(i + 3100) * (card.w - 24);
+    const fy = card.y + 12 + seeded(i + 3200) * (card.h - 24);
+    ctx.beginPath(); ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + (seeded(i + 3300) - 0.5) * 22, fy + (seeded(i + 3400) - 0.5) * 7);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = 'rgba(176,138,62,0.055)';
+    ctx.beginPath();
+    ctx.ellipse(card.x + seeded(i + 3500) * card.w, card.y + seeded(i + 3600) * card.h,
+      26 + seeded(i) * 44, 16 + seeded(i + 9) * 26, seeded(i + 3) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Thorn doodle creeping up the card's left margin.
+  ctx.strokeStyle = 'rgba(74,52,33,0.5)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(card.x + 11, card.y + card.h - 14);
+  ctx.quadraticCurveTo(card.x + 7, card.y + card.h * 0.55, card.x + 13, card.y + 118);
+  ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = 'rgba(63,107,74,0.7)';
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.ellipse(card.x + 15, card.y + card.h - 60 - i * ((card.h - 220) / 4), 6.5, 3.2, -0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(184,69,46,0.85)';
+  ctx.beginPath(); ctx.arc(card.x + 14, card.y + 112, 4.2, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#8a6238';
   ctx.beginPath(); ctx.arc(card.x + card.w / 2, card.y + 13, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#d9b45f';
@@ -1260,7 +1632,7 @@ function drawRecipeCard(t) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const headerH = Math.round(92 * Math.min(s, 1.4));
   ctx.font = `600 ${21 * s}px Georgia, serif`;
-  ctx.fillText('Recipe Card', card.x + card.w / 2, card.y + headerH * 0.4);
+  ctx.fillText('Recipe Card', card.x + card.w / 2 - 34, card.y + headerH * 0.4);
   ctx.font = `italic ${14.5 * s}px Georgia, serif`;
   ctx.fillStyle = '#6b543a';
   ctx.fillText(level.customer, card.x + card.w / 2, card.y + headerH * 0.72, card.w - 30);
@@ -1295,6 +1667,10 @@ function drawRecipeCard(t) {
       ctx.fillText(ing.glyph, mcx, ly + layerH / 2);
     });
     ctx.restore();
+    if (matched) { // cork on the mini flask too
+      ctx.fillStyle = '#8a6238';
+      rr(mcx - mw * 0.15, mbase - mh - 11, mw * 0.3, 12, 3); ctx.fill();
+    }
     flaskPath(mcx, mbase, mw, mh);
     ctx.strokeStyle = matched ? '#3f7d74' : 'rgba(74,52,33,0.75)';
     ctx.lineWidth = matched ? 2.6 : 1.8;
@@ -1303,14 +1679,16 @@ function drawRecipeCard(t) {
     ctx.textAlign = 'left';
     ctx.fillStyle = ink;
     ctx.font = `600 ${17 * s}px Georgia, serif`;
-    ctx.fillText(`${i + 1} · ${f.name}`, card.x + 52 + mw, ry + rowH / 2 - 14 * s, card.w - 150);
+    ctx.fillText(`${i + 1} · ${f.name}`, card.x + 52 + mw, ry + rowH / 2 - 14 * s, card.w - 52 - mw - 64);
     ctx.font = `italic ${13.5 * s}px Georgia, serif`;
     ctx.fillStyle = '#54402a';
     const names = f.target.map((k) => INGREDIENTS[k].name.toLowerCase()).join(' · ');
-    ctx.fillText(`bottom → top: ${names}`, card.x + 52 + mw, ry + rowH / 2 + 13 * s, card.w - 150);
+    ctx.fillText(`bottom → top: ${names}`, card.x + 52 + mw, ry + rowH / 2 + 13 * s, card.w - 52 - mw - 64);
     if (matched) {
       ctx.save();
-      ctx.translate(card.x + card.w - 40, ry + rowH / 2);
+      ctx.translate(card.x + card.w - 38, ry + rowH / 2);
+      ctx.fillStyle = 'rgba(240,224,186,0.9)';
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
       ctx.rotate(-0.2);
       ctx.strokeStyle = '#3f7d74'; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke();
@@ -1396,6 +1774,16 @@ function drawPourAnims(t) {
       ctx.globalAlpha = 0.88;
       ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
     }
+    // Pale core inside the stream.
+    ctx.strokeStyle = ing.pale; ctx.globalAlpha = 0.75; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let s2 = 0; s2 <= 10; s2++) {
+      const u = tail + (head - tail) * (s2 / 10);
+      const px2 = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * mx + u * u * dx;
+      const py2 = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * my + u * u * dy;
+      if (s2 === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+    }
+    ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.lineCap = 'butt';
     // Droplets at the landing point.
@@ -1528,6 +1916,17 @@ function frame() {
 }
 
 // --- Input ---------------------------------------------------------
+canvas.addEventListener('pointermove', (ev) => {
+  if (screen !== 'playing' || !state) { hover = -1; canvas.style.cursor = ''; return; }
+  hover = -1;
+  for (let i = 0; i < layout.flasks.length; i++) {
+    const r = layout.flasks[i];
+    if (ev.clientX >= r.x - 14 && ev.clientX <= r.x + r.w + 14 &&
+        ev.clientY >= r.y - 30 && ev.clientY <= r.baseY + 52) { hover = i; break; }
+  }
+  canvas.style.cursor = hover >= 0 ? 'pointer' : '';
+});
+canvas.addEventListener('pointerleave', () => { hover = -1; });
 canvas.addEventListener('pointerdown', (ev) => {
   ensureAudio();
   if (screen !== 'playing' || !state) return;
@@ -1653,6 +2052,7 @@ window.__tincture = {
       orders: state ? orderCount(state.level) : null,
       allMatched: state ? allMatched(state) : null,
       selected,
+      hover,
       cursor,
       score: state ? scoreFor(state) : null,
       failReason: state ? state.failReason : null,

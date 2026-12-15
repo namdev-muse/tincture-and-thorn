@@ -65,6 +65,24 @@ heuristic accounts for jam slots and fizz), the par route on every
 order from 5 makes jam, and random, greedy, same-pour, bell-spam and
 no-input bots all fail every order.
 
+## The shop dressed for the evening (v0.5.0)
+
+The PEAK presentation pass: the thorn the shop is named for creeps in
+from the top corner (thorns, leaves, rose hips), plum curtains and a
+valance frame the dusk window with chimney smoke over the rooftops,
+back shelves carry leaning recipe books and a brass mortar between the
+jars, and the cat sleeps on a plum cushion in the candlelight. Flasks
+gained etched measure ticks, neck rings, a glass punt, per-ingredient
+liquid textures (ember sparks, frost crystals, plum sheen, honey
+drips, jam seeds) and counter plaques in walnut stands; hovering a
+flask lifts it a breath, and a lifted flask wears a chip naming the
+measure that pours next. Volatility pips now count *down* — filled
+pips are the moves the emberroot has left. The order book shows all
+twelve orders at once with act-coloured bands, the moves candle is
+half again as tall, and the rank on the served card lands like an ink
+stamp. No rules changed: every par, budget and bot gate is as v0.4.0
+certified it.
+
 ## Built with
 
 Vanilla Canvas 2D, no build step, no dependencies at runtime. The sim
