@@ -1,5 +1,31 @@
 # Devlog — Tincture & Thorn
 
+## v0.2.0 — Twelve orders, three acts (M2 level craft, 2026-12-15)
+
+The order book fills in. Twelve orders across three acts — *Act I ·
+First Lamplight*, *Act II · The Deep Shelves*, *Act III · The Thorn
+Cabinet* — paced as a sawtooth (pars 8, 10, 14, **11**, 13, 15, **12**,
+15, 15, **13**, 15, 16): a spike, then a quieter shelf with a deeper
+spare flask to breathe in. The spare itself becomes a difficulty lever —
+three measures of room on the rest beats, one single measure for the
+last two orders — and stock shelves run up to six measures deep by the
+climax, *The Last Customer*.
+
+- Every new order was searched against the exact solver and the bot
+  gates before it earned its page: par certified, random 0/500,
+  greedy-match, greedy-lookahead, same-pour, bell-spam and no-input
+  bots all fail all twelve orders.
+- Depth-system seeds are planted in the order design, ready for M4:
+  frostmint-under-emberroot and plum-over-honey adjacencies inside
+  recipes (reactions), emberroot buried at the bottom of every recipe
+  in *Ember at the Bottom* (volatility), long orders against impatient
+  customers (patience & tips).
+- Order-book cards now show their act; locked orders keep their act
+  visible as a silhouette of what's coming.
+- Tests: smoke 166/166, bot 84/84, render-check 35/35, tail-check
+  22/22, screenshots 21/21 eye-inspected (incl. order 8 and the
+  order-12 climax mid-play).
+
 ## v0.1.0 — First Tincture (M1 core, 2026-12-15)
 
 The shop opens. A candlelit apothecary at dusk — bottle-green walls,
