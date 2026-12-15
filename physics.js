@@ -189,7 +189,7 @@ export const LEVELS = [
     par: 13, budget: 16,
     flasks: [
       { kind: 'order', name: 'Storm Plum', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'ember'] },
-      { kind: 'order', name: 'Frost Jam', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'frost'] },
+      { kind: 'order', name: 'Frost Again', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'frost'] },
       { kind: 'order', name: 'Honey Frost', capacity: 3, start: [], target: ['jam', 'honey', 'frost'] },
       { kind: 'stock', name: 'Shelf A', capacity: 5, start: ['frost', 'frost', 'plum', 'ember', 'frost'] },
       { kind: 'stock', name: 'Shelf B', capacity: 4, start: ['plum', 'honey', 'honey', 'honey'] },

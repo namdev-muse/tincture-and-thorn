@@ -362,7 +362,7 @@ function updateHud() {
   const capBtn = $('btn-cap');
   capBtn.classList.toggle('hidden', !level.volatility);
   if (level.volatility) {
-    const target = selected >= 0 ? selected : cursor;
+    const target = capTarget();
     capBtn.innerHTML = state.sealed[target]
       ? `Break wax seal · ${level.flasks[target].name} <span class="key">C</span>`
       : `Wax-cap ${level.flasks[target].name} <span class="key">C</span>`;
@@ -394,6 +394,7 @@ function onWon() {
     prev.tip = tip;
   }
   if (tipAwarded > 0) sfx.coin();
+  updateHud(); // till readout catches up with the tip just banked
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, level.id + 1));
   persist();
   $('complete-title').textContent = `${level.name} — served`;
@@ -563,9 +564,17 @@ function ringBell() {
   selected = -1;
   act({ type: 'bell' });
 }
+function capTarget() {
+  if (selected >= 0) return selected;
+  // No flask lifted: aim the wax at the most exposed emberroot, so
+  // a panicking player caps the flask that is actually spoiling.
+  let best = -1, bestExp = 0;
+  state.exposure.forEach((e, i) => { if (e > bestExp && !state.sealed[i]) { bestExp = e; best = i; } });
+  return best >= 0 ? best : cursor;
+}
 function capOrUncap() {
   if (!state || screen !== 'playing') return;
-  const target = selected >= 0 ? selected : cursor;
+  const target = capTarget();
   selected = -1;
   act({ type: state.sealed[target] ? 'uncap' : 'cap', flask: target });
 }
