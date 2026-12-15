@@ -30,13 +30,18 @@ the shop bell before your moves run out.
 Four ingredients — **emberroot**, **frostmint**, **plum**, **honey** — each
 stamped with its own glyph, so measures never read by colour alone.
 
-## The shelf tonight (v0.1.0)
+## The shelf tonight (v0.2.0)
 
-Three orders: *First Tincture* (par 8), *The Fever Shelf* (par 10) and
-*Thorn & Thistle* (par 14). Every par is certified by an exact solver over
-pours + bell, and random, greedy, same-pour and no-input bots all fail
-every order. Three sealed pages wait in the recipe book — reactions,
-patience & tips, and volatility — marked "?" until the shop is ready.
+Twelve orders in three acts — *Act I · First Lamplight* (pars 8–14),
+*Act II · The Deep Shelves* (12–15) and *Act III · The Thorn Cabinet*
+(13–16) — paced as a sawtooth: a spike, then a quieter shelf with a
+deeper spare flask to breathe in, then a harder one. The spare shrinks
+to a single measure for the last two orders. Every par is certified by
+an exact solver over pours + bell, and random, greedy, same-pour and
+no-input bots all fail every order. Three sealed pages wait in the
+recipe book — reactions, patience & tips, and volatility — marked "?"
+until the shop is ready; the orders already plant their seeds
+(frostmint under emberroot, plum over honey, emberroot buried deep).
 
 ## Built with
 

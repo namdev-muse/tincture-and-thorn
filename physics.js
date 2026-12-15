@@ -1,4 +1,4 @@
-// Tincture & Thorn v0.1.0 — pure deterministic apothecary sim.
+// Tincture & Thorn v0.2.0 — pure deterministic apothecary sim.
 // No DOM, no canvas, no Math.random: flasks of stacked measures,
 // pours, the shop bell, move budgets, scoring and an exact solver live here so smoke/bot tests can certify every order
 // without a browser.
@@ -27,7 +27,7 @@
 //       save a volatile stack but costs the moves patience prices,
 //       and volatility prices slow, careful routes.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 // Ingredients: colour is never the only cue — each carries a glyph
 // stamped on its measure and its recipe-card row.
@@ -56,8 +56,9 @@ export const PALETTE = {
 // budget = par + 3 (the bell is one of the moves).
 export const LEVELS = [
   {
-    id: 1, name: 'First Tincture', customer: 'Widow Hart’s bedtime draughts',
+    id: 1, act: 'Act I · First Lamplight', name: 'First Tincture', customer: 'Widow Hart’s bedtime draughts',
     hint: 'Only the top measure pours. Park it in the spare flask to reach what lies beneath.',
+    seed: 'teach: top-measure rule and the spare-flask park',
     par: 8, budget: 11,
     flasks: [
       { kind: 'order', name: 'Ember Plum', capacity: 2, start: [], target: ['ember', 'plum'] },
@@ -70,8 +71,9 @@ export const LEVELS = [
     ],
   },
   {
-    id: 2, name: 'The Fever Shelf', customer: 'Three fever draughts for the miller’s boys',
+    id: 2, act: 'Act I · First Lamplight', name: 'The Fever Shelf', customer: 'Three fever draughts for the miller’s boys',
     hint: 'Three recipes, one spare flask. A measure parked is a measure you must fetch back.',
+    seed: 'teach: parking costs a fetch-back',
     par: 10, budget: 13,
     flasks: [
       { kind: 'order', name: 'Feverfew', capacity: 3, start: [], target: ['frost', 'ember', 'honey'] },
@@ -84,8 +86,9 @@ export const LEVELS = [
     ],
   },
   {
-    id: 3, name: 'Thorn & Thistle', customer: 'The thorn-cutter’s winter stock',
+    id: 3, act: 'Act I · First Lamplight', name: 'Thorn & Thistle', customer: 'The thorn-cutter’s winter stock',
     hint: 'Four measures deep, and the spare holds only two. Plan the whole shelf before the first pour.',
+    seed: 'Act I spike: four deep, spare holds two',
     par: 14, budget: 17,
     flasks: [
       { kind: 'order', name: 'Thorn Balm', capacity: 4, start: [], target: ['plum', 'ember', 'honey', 'frost'] },
@@ -95,6 +98,150 @@ export const LEVELS = [
       { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['plum', 'frost', 'frost'] },
       { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['plum', 'ember', 'honey'] },
       { kind: 'spare', name: 'Spare flask', capacity: 2, start: [] },
+    ],
+  },
+  {
+    id: 4, act: 'Act I · First Lamplight', name: 'Honey for the Choir',
+    customer: 'Three throat draughts for the chapel choir',
+    hint: 'A kinder shelf: the spare flask holds three tonight. Breathe, and park deep.',
+    seed: 'rest beat after the Act I spike; roomy spare teaches deep parking',
+    par: 11, budget: 14,
+    flasks: [
+      { kind: 'order', name: 'Plum Ember', capacity: 3, start: [], target: ['plum', 'ember', 'honey'] },
+      { kind: 'order', name: 'Double Frost', capacity: 3, start: [], target: ['frost', 'plum', 'frost'] },
+      { kind: 'order', name: 'Orchard Frost', capacity: 3, start: [], target: ['plum', 'frost', 'honey'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 3, start: ['plum', 'frost', 'frost'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['ember', 'plum', 'honey'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['plum', 'frost', 'honey'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 3, start: [] },
+    ],
+  },
+  {
+    id: 5, act: 'Act II · The Deep Shelves', name: 'The Fizzing Page',
+    customer: 'The alchemist’s apprentice, asking odd questions',
+    hint: 'Frostmint under emberroot, plum over honey — the sealed pages stir. Pour as written.',
+    seed: 'reactions: frost→ember and honey→plum adjacencies sit inside the recipes',
+    par: 13, budget: 16,
+    flasks: [
+      { kind: 'order', name: 'Ember Plum', capacity: 3, start: [], target: ['plum', 'ember', 'honey'] },
+      { kind: 'order', name: 'Fizz Draught', capacity: 3, start: [], target: ['plum', 'frost', 'ember'] },
+      { kind: 'order', name: 'Jam Jar', capacity: 4, start: [], target: ['honey', 'plum', 'frost', 'honey'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 4, start: ['frost', 'plum', 'honey', 'frost'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['plum', 'ember', 'ember'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['plum', 'honey', 'honey'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 2, start: [] },
+    ],
+  },
+  {
+    id: 6, act: 'Act II · The Deep Shelves', name: 'Ember at the Bottom',
+    customer: 'The smith, who likes his tonics warm',
+    hint: 'Every recipe starts with emberroot, and every emberroot is buried. Dig with intent.',
+    seed: 'volatility: emberroot at the bottom of every recipe and deep in stock',
+    par: 15, budget: 18,
+    flasks: [
+      { kind: 'order', name: 'Hearth Plum', capacity: 4, start: [], target: ['ember', 'honey', 'frost', 'plum'] },
+      { kind: 'order', name: 'Warm Frost', capacity: 3, start: [], target: ['ember', 'frost', 'honey'] },
+      { kind: 'order', name: 'Double Ember', capacity: 4, start: [], target: ['ember', 'plum', 'ember', 'frost'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 5, start: ['ember', 'ember', 'frost', 'plum', 'frost'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['ember', 'frost', 'plum'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['ember', 'honey', 'honey'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 2, start: [] },
+    ],
+  },
+  {
+    id: 7, act: 'Act II · The Deep Shelves', name: 'A Quiet Shelf',
+    customer: 'Old Tam, in no hurry at all',
+    hint: 'Frostmint first in every flask. The spare is deep tonight — use the quiet.',
+    seed: 'rest beat; patience seed — a patient customer before impatient ones',
+    par: 12, budget: 15,
+    flasks: [
+      { kind: 'order', name: 'Frost Ember', capacity: 3, start: [], target: ['frost', 'plum', 'ember'] },
+      { kind: 'order', name: 'Frost Jam', capacity: 3, start: [], target: ['frost', 'honey', 'plum'] },
+      { kind: 'order', name: 'Frost Honey', capacity: 3, start: [], target: ['frost', 'plum', 'honey'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 4, start: ['frost', 'frost', 'ember', 'plum'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['frost', 'plum', 'honey'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 2, start: ['plum', 'honey'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 3, start: [] },
+    ],
+  },
+  {
+    id: 8, act: 'Act II · The Deep Shelves', name: 'Three Hearths',
+    customer: 'The innkeeper, before the supper rush',
+    hint: 'Plum over honey in two flasks, emberroot under everything. The rush is coming.',
+    seed: 'patience: a long order against a deadline; jam adjacencies in two recipes',
+    par: 15, budget: 18,
+    flasks: [
+      { kind: 'order', name: 'Hearth Jam', capacity: 4, start: [], target: ['ember', 'plum', 'honey', 'plum'] },
+      { kind: 'order', name: 'Frost Hearth', capacity: 4, start: [], target: ['ember', 'frost', 'honey', 'plum'] },
+      { kind: 'order', name: 'Honey Ember', capacity: 3, start: [], target: ['ember', 'honey', 'ember'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 5, start: ['ember', 'ember', 'plum', 'honey', 'honey'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['ember', 'plum', 'honey'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['ember', 'frost', 'plum'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 2, start: [] },
+    ],
+  },
+  {
+    id: 9, act: 'Act III · The Thorn Cabinet', name: 'Plum & Honey Weather',
+    customer: 'A traveller who will not take off her gloves',
+    hint: 'The thorn cabinet opens: twelve measures, plum and honey in every flask.',
+    seed: 'reactions + patience: jam adjacency in every recipe, long route',
+    par: 15, budget: 18,
+    flasks: [
+      { kind: 'order', name: 'Storm Plum', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'ember'] },
+      { kind: 'order', name: 'Frost Jam', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'frost'] },
+      { kind: 'order', name: 'Honey Frost', capacity: 4, start: [], target: ['honey', 'plum', 'honey', 'frost'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 5, start: ['plum', 'frost', 'ember', 'frost', 'frost'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 4, start: ['honey', 'plum', 'honey', 'honey'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['plum', 'honey', 'frost'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 2, start: [] },
+    ],
+  },
+  {
+    id: 10, act: 'Act III · The Thorn Cabinet', name: 'The Night Train',
+    customer: 'Draughts for the 9:40, and the porter is waiting',
+    hint: 'A deep spare and a waiting porter. Frostmint under emberroot — mind the fizz that isn’t.',
+    seed: 'rest beat before the climax; fizz adjacency inside one recipe',
+    par: 13, budget: 16,
+    flasks: [
+      { kind: 'order', name: 'Double Frost', capacity: 3, start: [], target: ['frost', 'plum', 'frost'] },
+      { kind: 'order', name: 'Fizz Ember', capacity: 4, start: [], target: ['honey', 'ember', 'frost', 'ember'] },
+      { kind: 'order', name: 'Plum Ember', capacity: 3, start: [], target: ['plum', 'ember', 'frost'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 4, start: ['plum', 'ember', 'frost', 'frost'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 3, start: ['honey', 'frost', 'ember'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['plum', 'ember', 'frost'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 3, start: [] },
+    ],
+  },
+  {
+    id: 11, act: 'Act III · The Thorn Cabinet', name: 'One Measure of Room',
+    customer: 'The midwife, and she does not wait',
+    hint: 'The spare holds a single measure tonight. Every park is a promise to return.',
+    seed: 'volatility + patience: one-measure spare, fizz and jam adjacencies',
+    par: 15, budget: 18,
+    flasks: [
+      { kind: 'order', name: 'Frost Jam', capacity: 4, start: [], target: ['frost', 'plum', 'honey', 'plum'] },
+      { kind: 'order', name: 'Fizz Honey', capacity: 4, start: [], target: ['frost', 'ember', 'honey', 'ember'] },
+      { kind: 'order', name: 'Frost Plum', capacity: 4, start: [], target: ['frost', 'honey', 'ember', 'plum'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 5, start: ['honey', 'ember', 'plum', 'honey', 'ember'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 4, start: ['frost', 'honey', 'ember', 'plum'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 3, start: ['frost', 'plum', 'frost'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 1, start: [] },
+    ],
+  },
+  {
+    id: 12, act: 'Act III · The Thorn Cabinet', name: 'The Last Customer',
+    customer: 'Whoever knocks after the candles are snuffed',
+    hint: 'Six measures deep on Shelf A, one measure of room. The whole night, in one order.',
+    seed: 'climax: deep stock, one-measure spare, fizz and jam adjacencies',
+    par: 16, budget: 19,
+    flasks: [
+      { kind: 'order', name: 'Fizz Frost', capacity: 4, start: [], target: ['frost', 'ember', 'frost', 'honey'] },
+      { kind: 'order', name: 'Ember Frost', capacity: 4, start: [], target: ['ember', 'plum', 'frost', 'honey'] },
+      { kind: 'order', name: 'Jam Frost', capacity: 4, start: [], target: ['ember', 'honey', 'plum', 'frost'] },
+      { kind: 'stock', name: 'Shelf A', capacity: 6, start: ['plum', 'ember', 'frost', 'honey', 'honey', 'plum'] },
+      { kind: 'stock', name: 'Shelf B', capacity: 4, start: ['ember', 'frost', 'frost', 'honey'] },
+      { kind: 'stock', name: 'Shelf C', capacity: 2, start: ['ember', 'frost'] },
+      { kind: 'spare', name: 'Spare flask', capacity: 1, start: [] },
     ],
   },
 ];
